@@ -835,19 +835,49 @@ try {
     }
 
     function commitLoopAndNextGhost(reason = 'Smyčka uzavřena — nový duch!') {
+      const now = performance.now();
+      if (window.__klGateCooldown && now - window.__klGateCooldown < 1800) return;
+      window.__klGateCooldown = now;
+
       if (currentRunTrace.length > 2) {
         recordedRuns.push(currentRunTrace.slice());
         const echoMesh = spawnEchoGhostMesh(0x38bdf8);
         echoGhosts.push({ trace: recordedRuns[recordedRuns.length - 1], mesh: echoMesh, t: 0 });
       }
       currentRunTrace = [];
+
       game.loop = (game.loop || 1) + 1;
-      if (typeof currentLevelIdx !== 'undefined') {
-        currentLevelIdx = Math.min((currentLevelIdx || 0) + 1, (typeof LEVEL_CONFIGS !== 'undefined' ? LEVEL_CONFIGS.length - 1 : 2));
+      if (typeof currentLevelIdx !== 'undefined' && typeof LEVEL_CONFIGS !== 'undefined') {
+        currentLevelIdx = (currentLevelIdx + 1) % LEVEL_CONFIGS.length;
       }
+      game.hp = 100;
       game.timeLeft = game.loopDuration || 90;
+      game.won = false;
+      game.finished = false;
+      game.paused = false;
+
+      // Odsazení hráče od brány, aby se smyčka hned nespustila znovu
       game.player.x = 0;
-      game.player.z = 0;
+      game.player.z = 1.5;
+      game.player.vx = 0;
+      game.player.vz = 0;
+
+      // Doplnění nepřátel pro další level, pokud už žádní nezbyli
+      if (typeof enemies !== 'undefined' && enemies.length === 0 && typeof LEVEL_CONFIGS !== 'undefined') {
+        const cfg = getLevelCfg();
+        for (let gi = 0; gi < cfg.ghosts; gi++) {
+          const gx = -5 + gi * 4;
+          const gz = -4 + (gi % 2) * 3;
+          enemies.push({
+            id: `ghost-l${cfg.level}-r${game.loop}-${gi}`, kind: 'ghost', hp: 60, speed: 1.75 * cfg.speedMult,
+            slowTimer: 0, atkTimer: 0, phaseTimer: gi * 1.4,
+            mesh: spawnGhostMesh(gx, gz),
+            x: gx, z: gz, vx: 0, vz: 0, radius: 0.55,
+          });
+        }
+      }
+
+      if (typeof setStatus === 'function') setStatus(`${reason} — Smyčka #${game.loop}`);
       if (typeof showToast === 'function') showToast(`${reason} (Smyčka ${game.loop})`);
     }
 
