@@ -806,6 +806,51 @@ try {
       return g;
     }
 
+    
+    const loopGatePos = { x: 0, z: 5.5, radius: 1.55 };
+    const loopGateMesh = new THREE.Mesh(
+      new THREE.RingGeometry(loopGatePos.radius * 0.62, loopGatePos.radius, 36),
+      new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide, transparent: true, opacity: 0.78 })
+    );
+    loopGateMesh.rotation.x = -Math.PI / 2;
+    loopGateMesh.position.set(loopGatePos.x, 0.06, loopGatePos.z);
+    scene.add(loopGateMesh);
+
+    const recordedRuns = [];
+    let currentRunTrace = [];
+    let traceSampleTimer = 0;
+    const echoGhosts = [];
+
+    function spawnEchoGhostMesh(color = 0x7dd3fc) {
+      const m = new THREE.Mesh(
+        new THREE.CapsuleGeometry(0.32, 0.7, 6, 12),
+        new THREE.MeshStandardMaterial({
+          color, emissive: color, emissiveIntensity: 0.4,
+          transparent: true, opacity: 0.55, roughness: 0.2
+        })
+      );
+      m.position.y = 0.75;
+      scene.add(m);
+      return m;
+    }
+
+    function commitLoopAndNextGhost(reason = 'Smyčka uzavřena — nový duch!') {
+      if (currentRunTrace.length > 2) {
+        recordedRuns.push(currentRunTrace.slice());
+        const echoMesh = spawnEchoGhostMesh(0x38bdf8);
+        echoGhosts.push({ trace: recordedRuns[recordedRuns.length - 1], mesh: echoMesh, t: 0 });
+      }
+      currentRunTrace = [];
+      game.loop = (game.loop || 1) + 1;
+      if (typeof currentLevelIdx !== 'undefined') {
+        currentLevelIdx = Math.min((currentLevelIdx || 0) + 1, (typeof LEVEL_CONFIGS !== 'undefined' ? LEVEL_CONFIGS.length - 1 : 2));
+      }
+      game.timeLeft = game.loopDuration || 90;
+      game.player.x = 0;
+      game.player.z = 0;
+      if (typeof showToast === 'function') showToast(`${reason} (Smyčka ${game.loop})`);
+    }
+
     const world = new PhysicsWorld(levelBoxes);
     const game = {
       loop: 1, loopDuration: 90, timeLeft: 90, hp: 100, weaponId: 1, attackCooldown: 0, recoil: 0, vinegarTimer: 0,
@@ -944,7 +989,25 @@ try {
 
         if (game.player.y < -12) resetLoop(true, 'Pád mimo linku — nová smyčka.');
         game.timeLeft -= dt;
-        if (game.timeLeft <= 0) resetLoop(true, 'Čas vypršel — šéfkuchař smetl linku.');
+
+        traceSampleTimer += dt;
+        if (traceSampleTimer >= 0.08) {
+          traceSampleTimer = 0;
+          currentRunTrace.push({ x: game.player.x, z: game.player.z });
+        }
+        if (typeof loopGatePos !== 'undefined') {
+          const dGate = Math.hypot(game.player.x - loopGatePos.x, game.player.z - loopGatePos.z);
+          if (dGate <= loopGatePos.radius) {
+            commitLoopAndNextGhost('Časomíra ukončena — hraješ za dalšího ducha');
+          }
+        }
+        for (const eg of echoGhosts) {
+          if (!eg.trace || !eg.trace.length) continue;
+          eg.t += dt * 12.5;
+          const i0 = Math.floor(eg.t) % eg.trace.length;
+          const pt = eg.trace[i0];
+          eg.mesh.position.set(pt.x, 0.75 + Math.sin(eg.t * 0.25) * 0.12, pt.z);
+        }        if (game.timeLeft <= 0) resetLoop(true, 'Čas vypršel — šéfkuchař smetl linku.');
 
         function resolveEnemyObstacles(e, r) {
           let hit = false;
