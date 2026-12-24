@@ -123,12 +123,12 @@
     }
   </script>
   <script type="module">
-/*MOD_GUARD*/
+    import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js';
+    import { RoomEnvironment } from 'https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/environments/RoomEnvironment.js';
+/*MOD_GUARD_OK*/
 (async () => {
 try {
 
-    import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js';
-    import { RoomEnvironment } from 'https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/environments/RoomEnvironment.js';
 
     window.addEventListener('error', (ev) => {
       const el = document.getElementById('status-msg');
@@ -987,7 +987,7 @@ try {
   const ov = document.getElementById('overlay');
   if (ov) ov.classList.remove('hidden');
   let box = document.getElementById('diag-box');
-  if (!box && document.body) { box = document.createElement('pre'); box.id = 'diag-box'; box.style.cssText = 'margin:12px auto;padding:12px;background:#2b1116;color:#fecaca;border:1px solid #f87171;border-radius:8px;font-size:12px;white-space:pre-wrap;text-align:left;max-width:820px;'; (ov || document.body).appendChild(box); }
+  if (!box && document.body) { box = document.createElement('pre'); box.id = 'diag-box'; box.style.cssText = 'position:fixed;left:16px;right:16px;bottom:16px;z-index:99999;padding:12px;background:#2b1116;color:#fecaca;border:1px solid #f87171;border-radius:8px;font-size:12px;white-space:pre-wrap;text-align:left;max-height:40vh;overflow:auto;'; document.body.appendChild(box); }
   if (box) box.textContent = msg;
   const st = document.getElementById('status-msg');
   if (st) st.textContent = msg;
