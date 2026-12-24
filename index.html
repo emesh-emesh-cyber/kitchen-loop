@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="cs">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Kuchyňská smyčka — Etapa 1</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: #0d1017; color: #eef2f7; font-family: system-ui, -apple-system, sans-serif; }
+    #hud {
+      position: fixed; inset: 16px 16px auto 16px; display: flex; justify-content: space-between; align-items: flex-start;
+      pointer-events: none; z-index: 10; gap: 12px;
+    }
+    .panel {
+      background: rgba(15, 20, 30, 0.78); border: 1px solid rgba(255, 255, 255, 0.14);
+      backdrop-filter: blur(6px); border-radius: 10px; padding: 10px 14px; font-size: 13px; line-height: 1.45;
+    }
+    .title { font-weight: 700; font-size: 15px; color: #ffd166; margin-bottom: 2px; }
+    .goal { color: #72efdd; font-weight: 600; }
+    #crosshair {
+      position: fixed; left: 50%; top: 50%; width: 10px; height: 10px; margin: -5px 0 0 -5px;
+      border: 2px solid rgba(255, 255, 255, 0.85); border-radius: 50%; pointer-events: none; z-index: 10;
+    }
+    #overlay {
+      position: fixed; inset: 0; display: grid; place-items: center; background: rgba(9, 12, 18, 0.72); z-index: 20;
+    }
+    #overlay.hidden { display: none; }
+    .card {
+      max-width: 520px; background: #141b29; border: 1px solid rgba(255,255,255,0.16);
+      border-radius: 14px; padding: 24px; box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+    }
+    .card h1 { font-size: 22px; margin-bottom: 8px; color: #ffd166; }
+    .card p { font-size: 14px; color: #cbd5e1; margin-bottom: 12px; line-height: 1.55; }
+    button {
+      background: #ff9f1c; color: #0d1017; border: 0; border-radius: 8px;
+      padding: 10px 18px; font-weight: 700; cursor: pointer; font-size: 14px;
+    }
+    button:hover { filter: brightness(1.08); }
+    #status-msg {
+      position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
+      background: rgba(15, 20, 30, 0.88); border: 1px solid rgba(114, 239, 221, 0.45);
+      color: #72efdd; padding: 8px 16px; border-radius: 999px; font-size: 13px; z-index: 10; pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+  <div id="hud">
+    <div class="panel">
+      <div class="title">KUCHYŇSKÁ SMYČKA · L1: Linka</div>
+      <div>Smyčka: <strong id="hud-loop">1</strong> · Čas: <strong id="hud-time">90.0s</strong></div>
+      <div class="goal" id="hud-goal">Cíl: Dosáhni zeleného majáku (kotvy: 0/1)</div>
+    </div>
+    <div class="panel">
+      <div><strong>WASD</strong> pohyb · <strong>Mezerník</strong> skok</div>
+      <div><strong>Myš</strong> rozhled (nebo <strong>←/→</strong>) · <strong>R</strong> nová smyčka</div>
+    </div>
+  </div>
+  <div id="crosshair"></div>
+  <div id="status-msg">Klikni pro zamčení myši a vstup do kuchyně</div>
+
+  <div id="overlay">
+    <div class="card">
+      <h1>Kuchyňská smyčka</h1>
+      <p>Mikrovlnný rezonátor tě smrskl na 4 mm. Za 90 sekund se vrátí šéfkuchař a smete linku. Zelený maják na konci stolu je tvůj únik — vidíš ho hned od startu.</p>
+      <p>V této 1. etapě otestuješ 3D pohyb, skok, kolize s kuchyňskými bloky, tlakovou desku a záznam smyčky.</p>
+      <button id="btn-start">Vstoupit do kuchyně</button>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'https://unpkg.com/three@0.169.0/build/three.module.js';
+
+    class PhysicsWorld {
+      constructor(boxes, playerRadius = 0.35, playerHeight = 1.35) {
+        this.boxes = boxes;
+        this.r = playerRadius;
+        this.h = playerHeight;
+      }
+      collidesAt(x, y, z) {
+        const minX = x - this.r, maxX = x + this.r;
+        const minY = y, maxY = y + this.h;
+        const minZ = z - this.r, maxZ = z + this.r;
+        for (const b of this.boxes) {
+          if (!b.solid) continue;
+          if (maxX > b.minX && minX < b.maxX &&
+              maxY > b.minY && minY < b.maxY &&
+              maxZ > b.minZ && minZ < b.maxZ) {
+            return b;
+          }
+        }
+        return null;
+      }
+      step(state, dt) {
+        const gravity = -22;
+        state.vy += gravity * dt;
+
+        const nx = state.x + state.vx * dt;
+        if (!this.collidesAt(nx, state.y, state.z)) state.x = nx;
+        else state.vx = 0;
+
+        const nz = state.z + state.vz * dt;
+        if (!this.collidesAt(state.x, state.y, nz)) state.z = nz;
+        else state.vz = 0;
+
+        const ny = state.y + state.vy * dt;
+        const hitY = this.collidesAt(state.x, ny, state.z);
+        if (!hitY) {
+          state.y = ny;
+          state.grounded = false;
+        } else {
+          if (state.vy < 0) {
+            state.y = hitY.maxY;
+            state.grounded = true;
+          }
+          state.vy = 0;
+        }
+      }
+    }
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x101522);
+    scene.fog = new THREE.FogExp2(0x101522, 0.025);
+
+    const camera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.05, 160);
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(innerWidth, innerHeight);
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    document.body.appendChild(renderer.domElement);
+
+    scene.add(new THREE.HemisphereLight(0xdbeafe, 0x334155, 1.1));
+    const dirLight = new THREE.DirectionalLight(0xfff1d6, 1.6);
+    dirLight.position.set(12, 22, 10);
+    scene.add(dirLight);
+
+    const levelBoxes = [
+      { minX: -14, maxX: 14, minY: -1, maxY: 0, minZ: -20, maxZ: 10, color: 0x334155, solid: true },
+      { minX: -2.2, maxX: 2.2, minY: 0, maxY: 0.7, minZ: 1.5, maxZ: 5.5, color: 0xb45309, solid: true },
+      { minX: -1.8, maxX: 1.8, minY: 0, maxY: 1.5, minZ: -4.2, maxZ: -1.2, color: 0xfde047, solid: true },
+      { minX: -3.2, maxX: 3.2, minY: 0, maxY: 2.4, minZ: -13.5, maxZ: -9.5, color: 0x475569, solid: true },
+      { minX: -8.5, maxX: -5.5, minY: 0, maxY: 1.8, minZ: -3, maxZ: 1, color: 0x64748b, solid: true },
+      { minX: 5.5, maxX: 8.5, minY: 0, maxY: 1.8, minZ: -3, maxZ: 1, color: 0x64748b, solid: true },
+    ];
+
+    for (const b of levelBoxes) {
+      const geo = new THREE.BoxGeometry(b.maxX - b.minX, b.maxY - b.minY, b.maxZ - b.minZ);
+      const mat = new THREE.MeshStandardMaterial({ color: b.color, roughness: 0.7 });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.set((b.minX + b.maxX) / 2, (b.minY + b.maxY) / 2, (b.minZ + b.maxZ) / 2);
+      scene.add(mesh);
+    }
+
+    const platePos = { x: 6.8, z: -1.0 };
+    const plateMesh = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.1, 1.2, 0.25, 24),
+      new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0x431407 })
+    );
+    plateMesh.position.set(platePos.x, 1.9, platePos.z);
+    scene.add(plateMesh);
+
+    const beaconPos = { x: 0, y: 3.3, z: -11.5 };
+    const beaconMesh = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.85, 0),
+      new THREE.MeshStandardMaterial({ color: 0x10b981, emissive: 0x059669, emissiveIntensity: 0.9 })
+    );
+    beaconMesh.position.set(beaconPos.x, beaconPos.y, beaconPos.z);
+    scene.add(beaconMesh);
+
+    const world = new PhysicsWorld(levelBoxes);
+
+    const game = {
+      loop: 1,
+      loopDuration: 90,
+      timeLeft: 90,
+      anchorsActive: 0,
+      anchorsNeeded: 1,
+      player: { x: 0, y: 0.8, z: 4.0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, grounded: false },
+      trace: [],
+      reachedGoal: false,
+    };
+
+    function resetLoop(incrementLoop = true) {
+      if (incrementLoop) game.loop += 1;
+      game.timeLeft = game.loopDuration;
+      game.player = { x: 0, y: 0.8, z: 4.0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, grounded: false };
+      game.trace = [];
+      game.reachedGoal = false;
+      setStatus(`Smyčka #${game.loop} spuštěna — míř k zelenému majáku.`);
+    }
+
+    const keys = new Set();
+    const overlay = document.getElementById('overlay');
+    const statusEl = document.getElementById('status-msg');
+    const setStatus = (t) => { statusEl.textContent = t; };
+
+    document.getElementById('btn-start').addEventListener('click', () => {
+      overlay.classList.add('hidden');
+      renderer.domElement.requestPointerLock?.();
+    });
+
+    renderer.domElement.addEventListener('click', () => {
+      if (overlay.classList.contains('hidden')) renderer.domElement.requestPointerLock?.();
+    });
+
+    addEventListener('keydown', (e) => {
+      keys.add(e.code);
+      if (e.code === 'KeyR') resetLoop(true);
+    });
+    addEventListener('keyup', (e) => keys.delete(e.code));
+
+    addEventListener('mousemove', (e) => {
+      if (document.pointerLockElement !== renderer.domElement) return;
+      game.player.yaw -= e.movementX * 0.0022;
+      game.player.pitch = Math.max(-1.35, Math.min(1.35, game.player.pitch - e.movementY * 0.0022));
+    });
+
+    addEventListener('resize', () => {
+      camera.aspect = innerWidth / innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(innerWidth, innerHeight);
+    });
+
+    let last = performance.now();
+    const hudLoop = document.getElementById('hud-loop');
+    const hudTime = document.getElementById('hud-time');
+    const hudGoal = document.getElementById('hud-goal');
+
+    function frame(now) {
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+
+      if (overlay.classList.contains('hidden')) {
+        if (keys.has('ArrowLeft')) game.player.yaw += 1.8 * dt;
+        if (keys.has('ArrowRight')) game.player.yaw -= 1.8 * dt;
+
+        const forward = (keys.has('KeyW') ? 1 : 0) - (keys.has('KeyS') ? 1 : 0);
+        const strafe = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0);
+        const speed = 6.2;
+
+        const sinY = Math.sin(game.player.yaw);
+        const cosY = Math.cos(game.player.yaw);
+        const dirX = -sinY * forward + cosY * strafe;
+        const dirZ = -cosY * forward - sinY * strafe;
+        const len = Math.hypot(dirX, dirZ) || 1;
+
+        game.player.vx = (dirX / len) * speed * (forward || strafe ? 1 : 0);
+        game.player.vz = (dirZ / len) * speed * (forward || strafe ? 1 : 0);
+
+        if (keys.has('Space') && game.player.grounded) {
+          game.player.vy = 8.4;
+          game.player.grounded = false;
+        }
+
+        world.step(game.player, dt);
+
+        if (game.player.y < -12) resetLoop(true);
+
+        game.timeLeft -= dt;
+        if (game.timeLeft <= 0) {
+          setStatus('Šéfkuchař smetl linku! Spouštím další smyčku...');
+          resetLoop(true);
+        }
+
+        game.trace.push({
+          t: +(game.loopDuration - game.timeLeft).toFixed(2),
+          x: +game.player.x.toFixed(2),
+          y: +game.player.y.toFixed(2),
+          z: +game.player.z.toFixed(2),
+        });
+
+        const distPlate = Math.hypot(game.player.x - platePos.x, game.player.z - platePos.z);
+        game.anchorsActive = distPlate < 1.6 ? 1 : 0;
+        plateMesh.material.emissiveIntensity = game.anchorsActive ? 1.5 : 0.25;
+
+        const distGoal = Math.hypot(
+          game.player.x - beaconPos.x,
+          (game.player.y + 0.9) - beaconPos.y,
+          game.player.z - beaconPos.z
+        );
+        if (distGoal < 2.2 && !game.reachedGoal) {
+          game.reachedGoal = true;
+          setStatus('Maják dosažen! V Etapě 2 přidáme zbraně, nepřátele a aktivaci smyčky.');
+        }
+      }
+
+      beaconMesh.rotation.y += dt * 1.6;
+      camera.position.set(game.player.x, game.player.y + 1.15, game.player.z);
+      camera.rotation.order = 'YXZ';
+      camera.rotation.y = game.player.yaw;
+      camera.rotation.x = game.player.pitch;
+
+      hudLoop.textContent = game.loop;
+      hudTime.textContent = `${Math.max(0, game.timeLeft).toFixed(1)}s`;
+      hudGoal.textContent = game.reachedGoal
+        ? 'Cíl splněn! (Etapa 1 hotová)'
+        : `Cíl: Dosáhni zeleného majáku (kotvy: ${game.anchorsActive}/${game.anchorsNeeded})`;
+
+      renderer.render(scene, camera);
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  </script>
+</body>
+</html>
