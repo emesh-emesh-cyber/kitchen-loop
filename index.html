@@ -483,7 +483,7 @@ try {
 
       if (idx === 0) {
         const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({
-          map: counterMaps.map, bumpMap: counterMaps.bumpMap, bumpScale: counterMaps.bumpScale,
+          map: counterMaps.map, bumpMap: counterMaps.bumpMap, bumpScale: Math.min(counterMaps.bumpScale || 0.02, 0.015),
           roughness: 0.36, metalness: 0.25
         }));
         m.position.y = h / 2; m.receiveShadow = true; grp.add(m);
@@ -571,11 +571,15 @@ try {
     winPane.position.set(-14.88, 6.8, -6.5);
     scene.add(winPane);
 
-    const cabinetMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.45, metalness: 0.25 });
+    const cabinetMat = new THREE.MeshStandardMaterial({ color: 0x8b6f5c, roughness: 0.68, metalness: 0.08 });
+    cabinetMat.userData = Object.assign({}, cabinetMat.userData, { pbrSlot: "wood" });
     for (const cx of [-8.8, 0, 8.8]) {
       const cab = new THREE.Mesh(new THREE.BoxGeometry(7.6, 3.2, 2.4), cabinetMat);
       cab.position.set(cx, 9.6, -19.2); cab.castShadow = true; cab.receiveShadow = true;
       const strip = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.08, 0.14), new THREE.MeshBasicMaterial({ color: 0xfff3d1 }));
+      const handle = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.09, 0.28), new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.85, roughness: 0.25 }));
+      handle.position.set(0, -1.15, 1.32);
+      cab.add(handle);
       strip.position.set(cx, 7.98, -18.2);
       scene.add(cab, strip);
     }
