@@ -73,9 +73,35 @@
     </div>
   </div>
 
+  <script>
+    (function () {
+      function showErr(msg) {
+        var el = document.getElementById('status-msg');
+        if (el) el.textContent = 'Chyba: ' + msg;
+      }
+      window.addEventListener('error', function (e) {
+        showErr((e.message || 'script error') + (e.lineno ? ' (ř. ' + e.lineno + ')' : ''));
+      });
+      window.addEventListener('unhandledrejection', function (e) {
+        var r = e.reason;
+        showErr((r && r.message) ? r.message : String(r || 'promise rejection'));
+      });
+      document.addEventListener('DOMContentLoaded', function () {
+        var btn = document.getElementById('btn-start');
+        var ov = document.getElementById('overlay');
+        if (btn && ov) {
+          btn.addEventListener('click', function () {
+            ov.classList.add('hidden');
+            var canvas = document.querySelector('canvas');
+            if (!canvas) showErr('WebGL plátno se nenačetlo (zkontroluj F12 Console).');
+          });
+        }
+      });
+    })();
+  </script>
   <script type="module">
-    import * as THREE from 'https://unpkg.com/three@0.169.0/build/three.module.js';
-    import { RoomEnvironment } from 'https://unpkg.com/three@0.169.0/examples/jsm/environments/RoomEnvironment.js';
+    import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js';
+    import { RoomEnvironment } from 'https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/environments/RoomEnvironment.js';
 
     window.addEventListener('error', (ev) => {
       const el = document.getElementById('status-msg');
