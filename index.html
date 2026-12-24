@@ -141,13 +141,153 @@
       { minX: 4.5, maxX: 8.2, minY: 0, maxY: 0.65, minZ: -2.5, maxZ: 1.5, color: 0x64748b, solid: true },
     ];
 
-    for (const b of levelBoxes) {
-      const geo = new THREE.BoxGeometry(b.maxX - b.minX, b.maxY - b.minY, b.maxZ - b.minZ);
-      const mat = new THREE.MeshStandardMaterial({ color: b.color, roughness: 0.7 });
-      const mesh = new THREE.Mesh(geo, mat);
-      mesh.position.set((b.minX + b.maxX) / 2, (b.minY + b.maxY) / 2, (b.minZ + b.maxZ) / 2);
-      scene.add(mesh);
+
+    function makeCanvasTexture(drawFn, size = 512, repeatX = 1, repeatY = 1) {
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = size;
+      const ctx = canvas.getContext('2d');
+      drawFn(ctx, size);
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(repeatX, repeatY);
+      return tex;
     }
+
+    const counterTex = makeCanvasTexture((ctx, n) => {
+      ctx.fillStyle = '#283344';
+      ctx.fillRect(0, 0, n, n);
+      ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+      ctx.lineWidth = 3;
+      const step = n / 4;
+      for (let i = 0; i <= 4; i++) {
+        ctx.beginPath(); ctx.moveTo(i * step, 0); ctx.lineTo(i * step, n); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0, i * step); ctx.lineTo(n, i * step); ctx.stroke();
+      }
+      for (let i = 0; i < 600; i++) {
+        ctx.fillStyle = i % 2 ? 'rgba(255,255,255,0.025)' : 'rgba(0,0,0,0.06)';
+        ctx.fillRect(Math.random() * n, Math.random() * n, 12, 2);
+      }
+    }, 512, 7, 7);
+
+    const woodTex = makeCanvasTexture((ctx, n) => {
+      ctx.fillStyle = '#9a5b24';
+      ctx.fillRect(0, 0, n, n);
+      for (let y = 0; y < n; y += 4) {
+        const wave = Math.sin(y * 0.04) * 14;
+        ctx.strokeStyle = y % 12 === 0 ? 'rgba(56,28,8,0.35)' : 'rgba(235,178,112,0.16)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.bezierCurveTo(n * 0.33, y + wave, n * 0.66, y - wave, n, y);
+        ctx.stroke();
+      }
+    }, 512, 2, 2);
+
+    const butterTex = makeCanvasTexture((ctx, n) => {
+      const g = ctx.createLinearGradient(0, 0, n, n);
+      g.addColorStop(0, '#fde047');
+      g.addColorStop(1, '#eab308');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, n, n);
+      ctx.fillStyle = 'rgba(255,255,255,0.22)';
+      ctx.fillRect(0, 0, n, n * 0.18);
+    }, 256, 1, 1);
+
+    const metalTex = makeCanvasTexture((ctx, n) => {
+      ctx.fillStyle = '#64748b';
+      ctx.fillRect(0, 0, n, n);
+      ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+      for (let y = 0; y < n; y += 6) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(n, y); ctx.stroke();
+      }
+    }, 256, 2, 1);
+
+    function buildProp(b, idx) {
+      const w = b.maxX - b.minX;
+      const h = b.maxY - b.minY;
+      const d = b.maxZ - b.minZ;
+      const cx = (b.minX + b.maxX) / 2;
+      const cz = (b.minZ + b.maxZ) / 2;
+      const grp = new THREE.Group();
+      grp.position.set(cx, b.minY, cz);
+
+      if (idx === 0) {
+        const mesh = new THREE.Mesh(
+          new THREE.BoxGeometry(w, h, d),
+          new THREE.MeshStandardMaterial({ map: counterTex, roughness: 0.55, metalness: 0.15 })
+        );
+        mesh.position.y = h / 2;
+        grp.add(mesh);
+      } else if (idx === 1) {
+        const board = new THREE.Mesh(
+          new THREE.BoxGeometry(w, h, d),
+          new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.72 })
+        );
+        board.position.y = h / 2;
+        const handle = new THREE.Mesh(
+          new THREE.BoxGeometry(w * 0.35, h * 0.85, 0.45),
+          new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.8 })
+        );
+        handle.position.set(0, h * 0.45, d / 2 + 0.2);
+        grp.add(board, handle);
+      } else if (idx === 2) {
+        const base = new THREE.Mesh(
+          new THREE.BoxGeometry(w * 1.04, 0.14, d * 1.06),
+          new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.35, metalness: 0.2 })
+        );
+        base.position.y = 0.07;
+        const butter = new THREE.Mesh(
+          new THREE.BoxGeometry(w * 0.9, h - 0.14, d * 0.86),
+          new THREE.MeshStandardMaterial({ map: butterTex, roughness: 0.35 })
+        );
+        butter.position.y = 0.14 + (h - 0.14) / 2;
+        grp.add(base, butter);
+      } else if (idx === 3) {
+        const body = new THREE.Mesh(
+          new THREE.BoxGeometry(w, h, d),
+          new THREE.MeshStandardMaterial({ map: metalTex, roughness: 0.38, metalness: 0.55 })
+        );
+        body.position.y = h / 2;
+        const rim = new THREE.Mesh(
+          new THREE.BoxGeometry(w + 0.18, 0.14, d + 0.18),
+          new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.7, roughness: 0.25 })
+        );
+        rim.position.y = h - 0.05;
+        grp.add(body, rim);
+      } else if (idx === 4) {
+        const mug = new THREE.Mesh(
+          new THREE.CylinderGeometry(Math.min(w, d) * 0.46, Math.min(w, d) * 0.42, h, 24),
+          new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.25, metalness: 0.1 })
+        );
+        mug.position.y = h / 2;
+        const ear = new THREE.Mesh(
+          new THREE.TorusGeometry(h * 0.26, 0.09, 10, 20, Math.PI),
+          new THREE.MeshStandardMaterial({ color: 0x0369a1, roughness: 0.3 })
+        );
+        ear.rotation.z = -Math.PI / 2;
+        ear.position.set(Math.min(w, d) * 0.45, h * 0.52, 0);
+        grp.add(mug, ear);
+      } else {
+        const slab = new THREE.Mesh(
+          new THREE.BoxGeometry(w, h, d),
+          new THREE.MeshStandardMaterial({ map: metalTex, roughness: 0.5, metalness: 0.35 })
+        );
+        slab.position.y = h / 2;
+        grp.add(slab);
+      }
+      return grp;
+    }
+
+    levelBoxes.forEach((b, idx) => scene.add(buildProp(b, idx)));
+
+    const beaconRing = new THREE.Mesh(
+      new THREE.RingGeometry(1.05, 1.35, 32),
+      new THREE.MeshBasicMaterial({ color: 0x34d399, side: THREE.DoubleSide })
+    );
+    beaconRing.rotation.x = -Math.PI / 2;
+    beaconRing.position.set(0, 1.68, -11.2);
+    scene.add(beaconRing);
 
     const platePos = { x: 6.3, z: -0.5 };
     const plateMesh = new THREE.Mesh(
@@ -283,6 +423,7 @@
       }
 
       beaconMesh.rotation.y += dt * 1.6;
+      beaconRing.rotation.z += dt * 0.8;
       camera.position.set(game.player.x, game.player.y + 1.15, game.player.z);
       camera.rotation.order = 'YXZ';
       camera.rotation.y = game.player.yaw;
