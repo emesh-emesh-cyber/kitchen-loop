@@ -990,7 +990,6 @@ try {
 
       try { renderer.render(scene, camera); } catch (e) { if (statusEl) statusEl.textContent = 'Render chyba: ' + e.message; }
       /*YIELD_BEFORE_LOOP*/
-    await new Promise((r) => setTimeout(r, 0));
     requestAnimationFrame(frame);
     }
     requestAnimationFrame(frame);
