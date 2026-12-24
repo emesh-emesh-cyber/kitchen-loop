@@ -192,7 +192,37 @@ try {
       }
     }
 
-    function makeTexturePair(drawFn, size = 512, repeatX = 1, repeatY = 1, bumpStrength = 1) {
+    
+      /*PBR_LOADER*/
+      const texLoader = new THREE.TextureLoader();
+      function tryLoadTex(url, isColor, repeatX, repeatY) {
+        return new Promise((resolve) => {
+          texLoader.load(
+            url,
+            (t) => {
+              t.wrapS = t.wrapT = THREE.RepeatWrapping;
+              t.repeat.set(repeatX || 1, repeatY || 1);
+              t.anisotropy = Math.min(renderer.capabilities.getMaxAnisotropy() || 1, 2);
+              if (isColor) t.colorSpace = THREE.SRGBColorSpace;
+              resolve(t);
+            },
+            undefined,
+            () => resolve(null)
+          );
+        });
+      }
+      async function loadPbrSet(folder, repeatX = 1, repeatY = 1) {
+        const base = `assets/textures/${folder}`;
+        const [map, normalMap, roughnessMap] = await Promise.all([
+          tryLoadTex(`${base}/color.jpg`, true, repeatX, repeatY),
+          tryLoadTex(`${base}/normal.jpg`, false, repeatX, repeatY),
+          tryLoadTex(`${base}/roughness.jpg`, false, repeatX, repeatY),
+        ]);
+        if (!map && !normalMap && !roughnessMap) return null;
+        return { map, normalMap, roughnessMap };
+      }
+
+      function makeTexturePair(drawFn, size = 512, repeatX = 1, repeatY = 1, bumpStrength = 1) {
       /*SAFE_TEX_GUARD*/
       try {
 
