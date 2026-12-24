@@ -737,7 +737,7 @@ try {
         g.position.set(sp.x, 0, sp.z);
         scene.add(g);
         enemies.push({
-          id: `roach-${i}`, kind: 'roach', hp: 75, speed: 2.9, slowTimer: 0, atkTimer: 0,
+          id: `roach-${i}`, kind: 'roach', hp: 75, speed: 2.1, slowTimer: 0, atkTimer: 0,
           hitFlash: 0, flashMats: [bodyMat, headMat], mesh: g,
           vx: (i % 2 === 0 ? 1 : -1) * 1.6, vz: 1.2, bounceCd: 0, radius: 0.55,
         });
@@ -761,9 +761,48 @@ try {
       scene.add(vacGroup);
       enemies.push({
         id: 'vacuum', kind: 'vacuum', hp: 210, speed: 1.85, slowTimer: 0, atkTimer: 0,
+      for (let gi = 0; gi < getLevelCfg().ghosts; gi++) {
+        const gx = -5 + gi * 5;
+        const gz = -4 + (gi % 2) * 3;
+        enemies.push({
+          id: `ghost-${gi}`, kind: 'ghost', hp: 60, speed: 1.75,
+          slowTimer: 0, atkTimer: 0, phaseTimer: gi * 1.4,
+          mesh: spawnGhostMesh(gx, gz),
+          x: gx, z: gz, vx: 0, vz: 0, radius: 0.55,
+        });
+      }
         angle: 0, hitFlash: 0, flashMats: [discMat], mesh: vacGroup,
           vx: 2.1, vz: 1.1, bounceCd: 0, radius: 1.22,
       });
+    }
+
+    
+    const LEVEL_CONFIGS = [
+      { level: 1, roaches: 3, vacuums: 1, ghosts: 1, speedMult: 1.0 },
+      { level: 2, roaches: 4, vacuums: 2, ghosts: 2, speedMult: 1.12 },
+      { level: 3, roaches: 5, vacuums: 2, ghosts: 3, speedMult: 1.24 },
+    ];
+    let currentLevelIdx = 0;
+    function getLevelCfg() {
+      return LEVEL_CONFIGS[Math.min(currentLevelIdx, LEVEL_CONFIGS.length - 1)];
+    }
+    function spawnGhostMesh(x, z) {
+      const g = new THREE.Group();
+      const mat = new THREE.MeshStandardMaterial({
+        color: 0xc4b5fd,
+        emissive: 0x6d28d9,
+        emissiveIntensity: 0.45,
+        transparent: true,
+        opacity: 0.68,
+        roughness: 0.25,
+      });
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.52, 16, 16), mat);
+      body.scale.set(1, 1.35, 1);
+      body.position.y = 0.9;
+      g.add(body);
+      g.position.set(x, 0, z);
+      scene.add(g);
+      return g;
     }
 
     const world = new PhysicsWorld(levelBoxes);
@@ -965,10 +1004,36 @@ try {
           let wishVx = e.vx ?? 0;
           let wishVz = e.vz ?? 0;
           if (e.kind === 'vacuum') {
-            const ang = Math.atan2(wishVz, wishVx) + dt * 0.45 * mult;
-            const spd = e.speed * mult;
-            wishVx = Math.cos(ang) * spd;
-            wishVz = Math.sin(ang) * spd;
+            e.loopAngle = (e.loopAngle || 0) + dt * (0.48 * (getLevelCfg().speedMult || 1));
+            const cx = e.homeX !== undefined ? e.homeX : 0;
+            const cz = e.homeZ !== undefined ? e.homeZ : 2;
+            const rx = 5.2, rz = 2.6;
+            const targetX = cx + Math.cos(e.loopAngle) * rx;
+            const targetZ = cz + Math.sin(e.loopAngle) * rz;
+            e.vx = (targetX - e.x) / Math.max(dt, 0.016);
+            e.vz = (targetZ - e.z) / Math.max(dt, 0.016);
+            e.x = targetX;
+            e.z = targetZ;
+            if (e.mesh) {
+              e.mesh.position.set(e.x, 0, e.z);
+              e.mesh.rotation.y = -e.loopAngle;
+            }
+          } else if (e.kind === 'ghost') {
+            e.phaseTimer = (e.phaseTimer || 0) + dt;
+            const solid = Math.sin(e.phaseTimer * 1.6) > -0.25;
+            e.tangible = solid;
+            const dx = game.player.x - e.x;
+            const dz = game.player.z - e.z;
+            const dist = Math.hypot(dx, dz) || 1;
+            const spd = e.speed * (solid ? 1.0 : 0.45) * (getLevelCfg().speedMult || 1);
+            e.x += (dx / dist) * spd * dt;
+            e.z += (dz / dist) * spd * dt;
+            if (e.mesh) {
+              e.mesh.position.set(e.x, 0.15 + Math.sin(e.phaseTimer * 3) * 0.18, e.z);
+              if (e.mesh.children?.[0]?.material) {
+                e.mesh.children[0].material.opacity = solid ? 0.72 : 0.25;
+              }
+            }
           } else {
             const dx = game.player.x - e.mesh.position.x;
             const dz = game.player.z - e.mesh.position.z;
