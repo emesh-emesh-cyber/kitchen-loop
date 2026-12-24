@@ -77,6 +77,16 @@
     import * as THREE from 'https://unpkg.com/three@0.169.0/build/three.module.js';
     import { RoomEnvironment } from 'https://unpkg.com/three@0.169.0/examples/jsm/environments/RoomEnvironment.js';
 
+    window.addEventListener('error', (ev) => {
+      const el = document.getElementById('status-msg');
+      if (el) el.textContent = 'Chyba: ' + (ev.message || 'skript selhal');
+    });
+    window.addEventListener('unhandledrejection', (ev) => {
+      const el = document.getElementById('status-msg');
+      if (el) el.textContent = 'Chyba modulu: ' + (ev.reason?.message || ev.reason || 'promise');
+    });
+
+
     const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
     function beep(freq = 440, duration = 0.07, type = 'triangle', gainVal = 0.08) {
       if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
@@ -253,11 +263,15 @@
     renderer.toneMappingExposure = 1.12;
     document.body.appendChild(renderer.domElement);
 
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    scene.environment = envTex;
-    scene.environmentIntensity = 0.65;
-    pmrem.dispose();
+    try {
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+      scene.environment = envTex;
+      scene.environmentIntensity = 0.65;
+      pmrem.dispose();
+    } catch (err) {
+      console.warn('RoomEnvironment fallback:', err);
+    }
 
     scene.add(new THREE.HemisphereLight(0xe2e8f0, 0x1e293b, 1.05));
     const dirLight = new THREE.DirectionalLight(0xfff4dc, 2.1);
@@ -602,7 +616,8 @@
 
     document.getElementById('btn-start').addEventListener('click', () => {
       overlay.classList.add('hidden');
-      renderer.domElement.requestPointerLock?.();
+      try { if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {}); } catch {}
+      try { renderer.domElement.requestPointerLock?.(); } catch {}
     });
     renderer.domElement.addEventListener('mousedown', (e) => {
       if (!overlay.classList.contains('hidden')) return;
