@@ -485,7 +485,7 @@
     }
 
     const weaponMeta = {
-      1: { name: '[1] Špendlík', range: 5.8, dmg: 45, cooldown: 0.24, group: pinGroup, freq: 720 },
+      1: { name: '[1] Špendlík', range: 4.2, dmg: 45, cooldown: 0.24, group: pinGroup, freq: 720 },
       2: { name: '[2] Zápalky', range: 4.4, dmg: 65, cooldown: 0.55, group: matchGroup, freq: 210 },
       3: { name: '[3] Ocet', range: 7.2, dmg: 30, cooldown: 0.22, group: vinegarGroup, freq: 520, slow: 2.6 },
     };
@@ -569,7 +569,7 @@
       enemies.push({
         id: 'vacuum', kind: 'vacuum', hp: 210, speed: 1.85, slowTimer: 0, atkTimer: 0,
         angle: 0, hitFlash: 0, flashMats: [discMat], mesh: vacGroup,
-          vx: 1.85, vz: 0.9, bounceCd: 0, radius: 1.22,
+          vx: 2.1, vz: 1.1, bounceCd: 0, radius: 1.22,
       });
     }
 
@@ -631,7 +631,7 @@
         const dist = toEnemy.length();
         if (dist > meta.range) continue;
         const angle = forward.angleTo(toEnemy.normalize());
-        const maxAngle = game.weaponId === 1 ? 0.36 : game.weaponId === 2 ? 0.58 : 0.42;
+        const maxAngle = game.weaponId === 1 ? 0.30 : game.weaponId === 2 ? 0.58 : 0.42;
         if (angle <= maxAngle) {
           e.hp -= meta.dmg;
           if (meta.slow) e.slowTimer = meta.slow;
@@ -713,14 +713,53 @@
         game.timeLeft -= dt;
         if (game.timeLeft <= 0) resetLoop(true, 'Čas vypršel — šéfkuchař smetl linku.');
 
-        function enemyHitsObstacle(x, z, r) {
-          if (x - r < -13.4 || x + r > 13.4 || z - r < -19.2 || z + r > 9.4) return true;
+        function resolveEnemyObstacles(e, r) {
+          let hit = false;
+          const pos = e.mesh.position;
+
+          if (pos.x - r < -13.4) { pos.x = -13.4 + r; e.vx = Math.abs(e.vx) * 0.9 + 0.5; hit = true; }
+          if (pos.x + r > 13.4)  { pos.x = 13.4 - r;  e.vx = -Math.abs(e.vx) * 0.9 - 0.5; hit = true; }
+          if (pos.z - r < -19.2) { pos.z = -19.2 + r; e.vz = Math.abs(e.vz) * 0.9 + 0.5; hit = true; }
+          if (pos.z + r > 9.4)   { pos.z = 9.4 - r;   e.vz = -Math.abs(e.vz) * 0.9 - 0.5; hit = true; }
+
           for (let bi = 1; bi < levelBoxes.length; bi++) {
             const b = levelBoxes[bi];
             if (!b.solid || b.maxY < 0.35) continue;
-            if (x + r > b.minX && x - r < b.maxX && z + r > b.minZ && z - r < b.maxZ) return true;
+            const closestX = Math.max(b.minX, Math.min(pos.x, b.maxX));
+            const closestZ = Math.max(b.minZ, Math.min(pos.z, b.maxZ));
+            let dx = pos.x - closestX;
+            let dz = pos.z - closestZ;
+            let distSq = dx * dx + dz * dz;
+
+            if (distSq < r * r) {
+              hit = true;
+              if (distSq < 1e-5) {
+                const cx = (b.minX + b.maxX) * 0.5;
+                const cz = (b.minZ + b.maxZ) * 0.5;
+                dx = pos.x - cx;
+                dz = pos.z - cz;
+                distSq = dx * dx + dz * dz || 1;
+              }
+              const dist = Math.sqrt(distSq);
+              const nx = dx / dist;
+              const nz = dz / dist;
+              const overlap = r - dist + 0.04;
+              pos.x += nx * overlap;
+              pos.z += nz * overlap;
+
+              const vn = e.vx * nx + e.vz * nz;
+              if (vn < 0) {
+                e.vx -= 1.9 * vn * nx;
+                e.vz -= 1.9 * vn * nz;
+              }
+              const jitter = (Math.random() - 0.5) * 1.4;
+              e.vx += -nz * jitter;
+              e.vz += nx * jitter;
+            }
           }
-          return false;
+
+          if (hit) e.bounceCd = 0.28;
+          return hit;
         }
 
         for (let ei = 0; ei < enemies.length; ei++) {
@@ -754,21 +793,9 @@
           }
 
           const r = e.radius ?? 0.6;
-          const nx = e.mesh.position.x + e.vx * dt;
-          if (!enemyHitsObstacle(nx, e.mesh.position.z, r)) {
-            e.mesh.position.x = nx;
-          } else {
-            e.vx = -e.vx * 0.92 + (Math.random() - 0.5) * 1.4;
-            e.bounceCd = 0.25;
-          }
-
-          const nz = e.mesh.position.z + e.vz * dt;
-          if (!enemyHitsObstacle(e.mesh.position.x, nz, r)) {
-            e.mesh.position.z = nz;
-          } else {
-            e.vz = -e.vz * 0.92 + (Math.random() - 0.5) * 1.4;
-            e.bounceCd = 0.25;
-          }
+          e.mesh.position.x += e.vx * dt;
+          e.mesh.position.z += e.vz * dt;
+          resolveEnemyObstacles(e, r);
 
           for (let oj = ei + 1; oj < enemies.length; oj++) {
             const o = enemies[oj];
