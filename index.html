@@ -193,6 +193,9 @@ try {
     }
 
     function makeTexturePair(drawFn, size = 512, repeatX = 1, repeatY = 1, bumpStrength = 1) {
+      /*SAFE_TEX_GUARD*/
+      try {
+
       const cColor = document.createElement('canvas');
       const cBump = document.createElement('canvas');
       cColor.width = cColor.height = cBump.width = cBump.height = size;
@@ -212,6 +215,15 @@ try {
       bumpMap.wrapS = bumpMap.wrapT = THREE.RepeatWrapping;
       bumpMap.repeat.set(repeatX, repeatY);
       return { map, bumpMap, bumpScale: 0.035 * bumpStrength };
+      } catch (texErr) {
+        console.warn('makeTexturePair fallback:', texErr);
+        const fc = document.createElement('canvas'); fc.width = fc.height = 16;
+        const fctx = fc.getContext('2d'); if (fctx) { fctx.fillStyle = '#888888'; fctx.fillRect(0,0,16,16); }
+        const map = new THREE.CanvasTexture(fc);
+        map.wrapS = map.wrapT = THREE.RepeatWrapping;
+        map.repeat.set(repeatX || 1, repeatY || 1);
+        return { map, bumpMap: map, normalMap: map };
+      }
     }
 
     const counterMaps = makeTexturePair((ctx, bctx, n) => {
