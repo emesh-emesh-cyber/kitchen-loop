@@ -80,7 +80,7 @@
         if (el) el.textContent = 'Chyba: ' + msg;
       }
       window.addEventListener('error', function (e) {
-        showErr((e.message || 'script error') + (e.lineno ? ' (ř. ' + e.lineno + ')' : ''));
+        showErr((e.error && e.error.name ? e.error.name + ': ' : '') + (e.message || 'script error') + (e.lineno ? ' (ř. ' + e.lineno + ')' : ''));
       });
       window.addEventListener('unhandledrejection', function (e) {
         var r = e.reason;
@@ -289,7 +289,14 @@
     const camera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.05, 160);
     scene.add(camera);
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    let renderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    } catch (e) {
+      const el = document.getElementById('status-msg');
+      if (el) el.textContent = 'WebGL chyba: ' + (e && e.message ? e.message : e);
+      throw e;
+    }
     renderer.setSize(innerWidth, innerHeight);
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     renderer.shadowMap.enabled = true;
