@@ -334,23 +334,6 @@ try {
 
     const metalMaps = makeTexturePair((ctx, bctx, n) => {
       ctx.fillStyle = '#64748b';
-      /*PBR_WIRED*/
-      void (async () => {
-        const pairs = [
-          [counterMaps, "counter", 2, 2],
-          [tileMaps, "tiles", 4, 3],
-          [woodMaps, "wood", 2, 2],
-          [metalMaps, "metal", 2, 2],
-        ];
-        for (const [target, folder, rx, ry] of pairs) {
-          if (!target) continue;
-          const pbr = await loadPbrSet(folder, rx, ry);
-          if (!pbr) continue;
-          if (pbr.map) { target.map = pbr.map; target.map.needsUpdate = true; }
-          if (pbr.normalMap) { target.bumpMap = pbr.normalMap; target.bumpMap.needsUpdate = true; }
-          if (pbr.roughnessMap) { target.roughnessMap = pbr.roughnessMap; target.roughnessMap.needsUpdate = true; }
-        }
-      })();
       ctx.fillRect(0, 0, n, n);
       for (let y = 0; y < n; y += 4) {
         ctx.fillStyle = y % 8 === 0 ? 'rgba(226,232,240,0.22)' : 'rgba(15,23,42,0.18)';
@@ -359,6 +342,25 @@ try {
         bctx.fillRect(0, y, n, 2);
       }
     }, 256, 2, 1, 0.9);
+      /*PBR_WIRED*/
+      setTimeout(() => {
+        void (async () => {
+          const pairs = [
+            [typeof counterMaps !== "undefined" ? counterMaps : null, "counter", 2, 2],
+            [typeof tileMaps !== "undefined" ? tileMaps : null, "tiles", 4, 3],
+            [typeof woodMaps !== "undefined" ? woodMaps : null, "wood", 2, 2],
+            [typeof metalMaps !== "undefined" ? metalMaps : null, "metal", 2, 2],
+          ];
+          for (const [targetObj, folder, rx, ry] of pairs) {
+            if (!targetObj) continue;
+            const pbr = await loadPbrSet(folder, rx, ry);
+            if (!pbr) continue;
+            if (pbr.map) { targetObj.map = pbr.map; targetObj.map.needsUpdate = true; }
+            if (pbr.normalMap) { targetObj.bumpMap = pbr.normalMap; targetObj.bumpMap.needsUpdate = true; }
+            if (pbr.roughnessMap) { targetObj.roughnessMap = pbr.roughnessMap; targetObj.roughnessMap.needsUpdate = true; }
+          }
+        })();
+      }, 0);
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x283244);
