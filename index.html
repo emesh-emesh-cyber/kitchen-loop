@@ -75,25 +75,40 @@
 
   <script>
     (function () {
-      function showErr(msg) {
-        var el = document.getElementById('status-msg');
-        if (el) el.textContent = 'Chyba: ' + msg;
+
+      function showDiag(msg) {
+        var ov = document.getElementById('overlay');
+        if (ov) ov.classList.remove('hidden');
+        var box = document.getElementById('diag-box');
+        if (!box && ov) {
+          box = document.createElement('pre');
+          box.id = 'diag-box';
+          box.style.cssText = 'margin-top:12px;padding:10px;background:#2b1116;color:#fecaca;border:1px solid #f87171;border-radius:8px;font-size:12px;white-space:pre-wrap;text-align:left;max-width:720px;';
+          ov.appendChild(box);
+        }
+        if (box) box.textContent = msg;
+        var st = document.getElementById('status-msg');
+        if (st) st.textContent = msg;
       }
-      window.addEventListener('error', function (e) {
-        showErr((e.error && e.error.name ? e.error.name + ': ' : '') + (e.message || 'script error') + (e.lineno ? ' (ř. ' + e.lineno + ')' : ''));
+      window.addEventListener('error', function (ev) {
+        showDiag('Chyba: ' + (ev.message || 'script error') + (ev.lineno ? ' (ř. ' + ev.lineno + ')' : ''));
       });
-      window.addEventListener('unhandledrejection', function (e) {
-        var r = e.reason;
-        showErr((r && r.message) ? r.message : String(r || 'promise rejection'));
+      window.addEventListener('unhandledrejection', function (ev) {
+        var r = ev.reason;
+        showDiag('Promise chyba: ' + (r && r.message ? r.message : String(r || 'unknown')));
       });
+
       document.addEventListener('DOMContentLoaded', function () {
         var btn = document.getElementById('btn-start');
         var ov = document.getElementById('overlay');
         if (btn && ov) {
           btn.addEventListener('click', function () {
             ov.classList.add('hidden');
-            var canvas = document.querySelector('canvas');
-            if (!canvas) showErr('WebGL plátno se nenačetlo (zkontroluj F12 Console).');
+            setTimeout(function () {
+              if (!document.querySelector('canvas')) {
+                showDiag('WebGL plátno se nenačetlo. Zkontroluj záložku Network v F12 nebo vrať čistou Etapu 2.');
+              }
+            }, 400);
           });
         }
       });
