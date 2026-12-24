@@ -388,7 +388,7 @@
         stick.position.y = 0.14 + (h - 0.14) / 2; stick.castShadow = true; stick.receiveShadow = true;
         const dome = new THREE.Mesh(
           new THREE.BoxGeometry(w * 0.98, (h - 0.12) * 0.72, d * 0.94),
-          new THREE.MeshPhysicalMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0.24, roughness: 0.08, transmission: 0.5 })
+          new THREE.MeshStandardMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0.26, roughness: 0.1, metalness: 0.1 })
         );
         dome.position.y = 0.14 + (h - 0.14) * 0.55;
         grp.add(dish, stick, dome);
@@ -950,7 +950,7 @@
         ? 'Cíl splněn! (Etapa 2 hotová)'
         : `Cíl: Dosáhni zeleného majáku (kotvy: ${game.anchorsActive}/${game.anchorsNeeded})`;
 
-      renderer.render(scene, camera);
+      try { renderer.render(scene, camera); } catch (e) { if (statusEl) statusEl.textContent = 'Render chyba: ' + e.message; }
       requestAnimationFrame(frame);
     }
     requestAnimationFrame(frame);
