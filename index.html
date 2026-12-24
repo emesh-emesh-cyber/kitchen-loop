@@ -702,6 +702,9 @@ try {
 
     function spawnEnemies() {
       for (const e of enemies) scene.remove(e.mesh);
+      for (const __e of enemies) {
+        if (__e && __e.mesh && typeof scene !== 'undefined' && scene.remove) scene.remove(__e.mesh);
+      }
       enemies.length = 0;
 
       const roachSpawns = [
@@ -764,7 +767,8 @@ try {
         angle: 0, hitFlash: 0, flashMats: [discMat], mesh: vacGroup,
           vx: 2.1, vz: 1.1, bounceCd: 0, radius: 1.22,
       });
-      for (let gi = 0; gi < getLevelCfg().ghosts; gi++) {
+      const __gCount = (typeof getLevelCfg === 'function' ? getLevelCfg().ghosts : 1);
+      for (let gi = 0; gi < __gCount; gi++) {
         const gx = -5 + gi * 5;
         const gz = -4 + (gi % 2) * 3;
         enemies.push({
@@ -839,49 +843,41 @@ try {
       if (window.__klGateCooldown && now - window.__klGateCooldown < 1800) return;
       window.__klGateCooldown = now;
 
-      if (currentRunTrace.length > 2) {
+      if (typeof currentRunTrace !== 'undefined' && currentRunTrace.length > 2) {
         recordedRuns.push(currentRunTrace.slice());
         const echoMesh = spawnEchoGhostMesh(0x38bdf8);
         echoGhosts.push({ trace: recordedRuns[recordedRuns.length - 1], mesh: echoMesh, t: 0 });
+        while (echoGhosts.length > 5) {
+          const oldEg = echoGhosts.shift();
+          if (oldEg && oldEg.mesh && typeof scene !== 'undefined') scene.remove(oldEg.mesh);
+        }
       }
       currentRunTrace = [];
 
-      game.loop = (game.loop || 1) + 1;
       if (typeof currentLevelIdx !== 'undefined' && typeof LEVEL_CONFIGS !== 'undefined') {
         currentLevelIdx = (currentLevelIdx + 1) % LEVEL_CONFIGS.length;
       }
-      game.hp = 100;
-      game.timeLeft = game.loopDuration || 90;
-      game.won = false;
-      game.finished = false;
-      game.paused = false;
-
-      // Odsazení hráče od brány, aby se smyčka hned nespustila znovu
+      if (typeof resetLoop === 'function') {
+        resetLoop(true, `${reason} — Smyčka #${(game.loop || 1) + 1}`);
+      } else {
+        game.loop = (game.loop || 1) + 1;
+        game.timeLeft = game.loopDuration || 90;
+        game.hp = 100;
+        game.reachedGoal = false;
+        if (typeof spawnEnemies === 'function') spawnEnemies();
+      }
       game.player.x = 0;
-      game.player.z = 1.5;
+      game.player.y = 0.8;
+      game.player.z = 2.2;
       game.player.vx = 0;
       game.player.vz = 0;
-
-      // Doplnění nepřátel pro další level, pokud už žádní nezbyli
-      if (typeof enemies !== 'undefined' && enemies.length === 0 && typeof LEVEL_CONFIGS !== 'undefined') {
-        const cfg = getLevelCfg();
-        for (let gi = 0; gi < cfg.ghosts; gi++) {
-          const gx = -5 + gi * 4;
-          const gz = -4 + (gi % 2) * 3;
-          enemies.push({
-            id: `ghost-l${cfg.level}-r${game.loop}-${gi}`, kind: 'ghost', hp: 60, speed: 1.75 * cfg.speedMult,
-            slowTimer: 0, atkTimer: 0, phaseTimer: gi * 1.4,
-            mesh: spawnGhostMesh(gx, gz),
-            x: gx, z: gz, vx: 0, vz: 0, radius: 0.55,
-          });
-        }
-      }
-
-      if (typeof setStatus === 'function') setStatus(`${reason} — Smyčka #${game.loop}`);
       if (typeof showToast === 'function') showToast(`${reason} (Smyčka ${game.loop})`);
     }
 
     const world = new PhysicsWorld(levelBoxes);
+    if (typeof enemies !== 'undefined' && enemies.length === 0 && typeof spawnEnemies === 'function') {
+      spawnEnemies();
+    }
     const game = {
       loop: 1, loopDuration: 90, timeLeft: 90, hp: 100, weaponId: 1, attackCooldown: 0, recoil: 0, vinegarTimer: 0,
       anchorsActive: 0, anchorsNeeded: 1, reachedGoal: false,
