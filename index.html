@@ -218,7 +218,7 @@ try {
       } catch (texErr) {
         console.warn('makeTexturePair fallback:', texErr);
         const fc = document.createElement('canvas'); fc.width = fc.height = 16;
-        const fctx = fc.getContext('2d'); if (fctx) { fctx.fillStyle = '#888888'; fctx.fillRect(0,0,16,16); }
+        const fctx = fc.getContext('2d'); if (fctx) { fctx.fillStyle = '#4b5563'; fctx.fillRect(0,0,16,16); }
         const map = new THREE.CanvasTexture(fc);
         map.wrapS = map.wrapT = THREE.RepeatWrapping;
         map.repeat.set(repeatX || 1, repeatY || 1);
@@ -333,7 +333,7 @@ try {
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.22;
+    renderer.toneMappingExposure = 0.85;
     document.body.appendChild(renderer.domElement);
 
     try {
