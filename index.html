@@ -75,6 +75,7 @@
 
   <script type="module">
     import * as THREE from 'https://unpkg.com/three@0.169.0/build/three.module.js';
+    import { RoomEnvironment } from 'https://unpkg.com/three@0.169.0/examples/jsm/environments/RoomEnvironment.js';
 
     const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
     function beep(freq = 440, duration = 0.07, type = 'triangle', gainVal = 0.08) {
@@ -251,6 +252,12 @@
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.12;
     document.body.appendChild(renderer.domElement);
+
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    scene.environment = envTex;
+    scene.environmentIntensity = 0.65;
+    pmrem.dispose();
 
     scene.add(new THREE.HemisphereLight(0xe2e8f0, 0x1e293b, 1.05));
     const dirLight = new THREE.DirectionalLight(0xfff4dc, 2.1);
@@ -430,7 +437,7 @@
     }
 
     const weaponMeta = {
-      1: { name: '[1] Špendlík', range: 2.8, dmg: 45, cooldown: 0.28, group: pinGroup, freq: 720 },
+      1: { name: '[1] Špendlík', range: 5.8, dmg: 45, cooldown: 0.24, group: pinGroup, freq: 720 },
       2: { name: '[2] Zápalky', range: 4.4, dmg: 65, cooldown: 0.55, group: matchGroup, freq: 210 },
       3: { name: '[3] Ocet', range: 7.2, dmg: 30, cooldown: 0.22, group: vinegarGroup, freq: 520, slow: 2.6 },
     };
@@ -494,6 +501,7 @@
         enemies.push({
           id: `roach-${i}`, kind: 'roach', hp: 75, speed: 2.9, slowTimer: 0, atkTimer: 0,
           hitFlash: 0, flashMats: [bodyMat, headMat], mesh: g,
+          vx: (i % 2 === 0 ? 1 : -1) * 1.6, vz: 1.2, bounceCd: 0, radius: 0.55,
         });
       });
 
@@ -513,6 +521,7 @@
       enemies.push({
         id: 'vacuum', kind: 'vacuum', hp: 210, speed: 1.85, slowTimer: 0, atkTimer: 0,
         angle: 0, hitFlash: 0, flashMats: [discMat], mesh: vacGroup,
+          vx: 1.85, vz: 0.9, bounceCd: 0, radius: 1.22,
       });
     }
 
@@ -574,7 +583,7 @@
         const dist = toEnemy.length();
         if (dist > meta.range) continue;
         const angle = forward.angleTo(toEnemy.normalize());
-        const maxAngle = game.weaponId === 1 ? 0.24 : game.weaponId === 2 ? 0.58 : 0.42;
+        const maxAngle = game.weaponId === 1 ? 0.36 : game.weaponId === 2 ? 0.58 : 0.42;
         if (angle <= maxAngle) {
           e.hp -= meta.dmg;
           if (meta.slow) e.slowTimer = meta.slow;
@@ -655,25 +664,84 @@
         game.timeLeft -= dt;
         if (game.timeLeft <= 0) resetLoop(true, 'Čas vypršel — šéfkuchař smetl linku.');
 
-        for (const e of enemies) {
+        function enemyHitsObstacle(x, z, r) {
+          if (x - r < -13.4 || x + r > 13.4 || z - r < -19.2 || z + r > 9.4) return true;
+          for (let bi = 1; bi < levelBoxes.length; bi++) {
+            const b = levelBoxes[bi];
+            if (!b.solid || b.maxY < 0.35) continue;
+            if (x + r > b.minX && x - r < b.maxX && z + r > b.minZ && z - r < b.maxZ) return true;
+          }
+          return false;
+        }
+
+        for (let ei = 0; ei < enemies.length; ei++) {
+          const e = enemies[ei];
           e.slowTimer = Math.max(0, e.slowTimer - dt);
           e.atkTimer = Math.max(0, e.atkTimer - dt);
+          e.bounceCd = Math.max(0, e.bounceCd - dt);
           const mult = e.slowTimer > 0 ? 0.45 : 1.0;
 
+          let wishVx = e.vx ?? 0;
+          let wishVz = e.vz ?? 0;
           if (e.kind === 'vacuum') {
-            e.angle += dt * 0.7 * mult;
-            e.mesh.position.x = Math.cos(e.angle) * 5.2;
-            e.mesh.position.z = -5.5 + Math.sin(e.angle) * 2.8;
-            e.mesh.rotation.y = -e.angle;
+            const ang = Math.atan2(wishVz, wishVx) + dt * 0.45 * mult;
+            const spd = e.speed * mult;
+            wishVx = Math.cos(ang) * spd;
+            wishVz = Math.sin(ang) * spd;
           } else {
             const dx = game.player.x - e.mesh.position.x;
             const dz = game.player.z - e.mesh.position.z;
             const dist = Math.hypot(dx, dz);
-            if (dist < 13 && dist > 0.35) {
-              e.mesh.position.x += (dx / dist) * e.speed * mult * dt;
-              e.mesh.position.z += (dz / dist) * e.speed * mult * dt;
-              e.mesh.rotation.y = Math.atan2(-dx, -dz);
+            if (dist < 13 && dist > 0.45) {
+              const spd = e.speed * mult;
+              wishVx = (dx / dist) * spd;
+              wishVz = (dz / dist) * spd;
             }
+          }
+
+          if (e.bounceCd <= 0) {
+            e.vx = (e.vx ?? 0) + (wishVx - (e.vx ?? 0)) * Math.min(1, dt * 4.5);
+            e.vz = (e.vz ?? 0) + (wishVz - (e.vz ?? 0)) * Math.min(1, dt * 4.5);
+          }
+
+          const r = e.radius ?? 0.6;
+          const nx = e.mesh.position.x + e.vx * dt;
+          if (!enemyHitsObstacle(nx, e.mesh.position.z, r)) {
+            e.mesh.position.x = nx;
+          } else {
+            e.vx = -e.vx * 0.92 + (Math.random() - 0.5) * 1.4;
+            e.bounceCd = 0.25;
+          }
+
+          const nz = e.mesh.position.z + e.vz * dt;
+          if (!enemyHitsObstacle(e.mesh.position.x, nz, r)) {
+            e.mesh.position.z = nz;
+          } else {
+            e.vz = -e.vz * 0.92 + (Math.random() - 0.5) * 1.4;
+            e.bounceCd = 0.25;
+          }
+
+          for (let oj = ei + 1; oj < enemies.length; oj++) {
+            const o = enemies[oj];
+            const dx = o.mesh.position.x - e.mesh.position.x;
+            const dz = o.mesh.position.z - e.mesh.position.z;
+            const dist = Math.hypot(dx, dz) || 0.001;
+            const minSep = r + (o.radius ?? 0.6);
+            if (dist < minSep) {
+              const nxSep = dx / dist, nzSep = dz / dist;
+              const push = (minSep - dist) * 0.5;
+              e.mesh.position.x -= nxSep * push;
+              e.mesh.position.z -= nzSep * push;
+              o.mesh.position.x += nxSep * push;
+              o.mesh.position.z += nzSep * push;
+              e.vx = -nxSep * 2.6; e.vz = -nzSep * 2.6;
+              o.vx = nxSep * 2.6;  o.vz = nzSep * 2.6;
+              e.bounceCd = o.bounceCd = 0.22;
+            }
+          }
+
+          if (Math.hypot(e.vx, e.vz) > 0.05) {
+            e.mesh.rotation.y = Math.atan2(-e.vx, -e.vz);
           }
 
           const hitDist = Math.hypot(game.player.x - e.mesh.position.x, game.player.z - e.mesh.position.z);
