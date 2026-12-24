@@ -761,6 +761,9 @@ try {
       scene.add(vacGroup);
       enemies.push({
         id: 'vacuum', kind: 'vacuum', hp: 210, speed: 1.85, slowTimer: 0, atkTimer: 0,
+        angle: 0, hitFlash: 0, flashMats: [discMat], mesh: vacGroup,
+          vx: 2.1, vz: 1.1, bounceCd: 0, radius: 1.22,
+      });
       for (let gi = 0; gi < getLevelCfg().ghosts; gi++) {
         const gx = -5 + gi * 5;
         const gz = -4 + (gi % 2) * 3;
@@ -771,9 +774,7 @@ try {
           x: gx, z: gz, vx: 0, vz: 0, radius: 0.55,
         });
       }
-        angle: 0, hitFlash: 0, flashMats: [discMat], mesh: vacGroup,
-          vx: 2.1, vz: 1.1, bounceCd: 0, radius: 1.22,
-      });
+
     }
 
     
