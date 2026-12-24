@@ -123,6 +123,10 @@
     }
   </script>
   <script type="module">
+/*MOD_GUARD*/
+(async () => {
+try {
+
     import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js';
     import { RoomEnvironment } from 'https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/environments/RoomEnvironment.js';
 
@@ -976,6 +980,19 @@
       requestAnimationFrame(frame);
     }
     requestAnimationFrame(frame);
-  </script>
+  
+} catch (err) {
+  const msg = 'Modul chyba: ' + (err && err.stack ? err.stack : String(err));
+  console.error(msg);
+  const ov = document.getElementById('overlay');
+  if (ov) ov.classList.remove('hidden');
+  let box = document.getElementById('diag-box');
+  if (!box && document.body) { box = document.createElement('pre'); box.id = 'diag-box'; box.style.cssText = 'margin:12px auto;padding:12px;background:#2b1116;color:#fecaca;border:1px solid #f87171;border-radius:8px;font-size:12px;white-space:pre-wrap;text-align:left;max-width:820px;'; (ov || document.body).appendChild(box); }
+  if (box) box.textContent = msg;
+  const st = document.getElementById('status-msg');
+  if (st) st.textContent = msg;
+}
+})();
+</script>
 </body>
 </html>
