@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Kuchyňská smyčka — Etapa 1</title>
+  <title>Kuchyňská smyčka — Etapa 2</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body { width: 100%; height: 100%; overflow: hidden; background: #0d1017; color: #eef2f7; font-family: system-ui, -apple-system, sans-serif; }
@@ -12,22 +12,27 @@
       pointer-events: none; z-index: 10; gap: 12px;
     }
     .panel {
-      background: rgba(15, 20, 30, 0.78); border: 1px solid rgba(255, 255, 255, 0.14);
-      backdrop-filter: blur(6px); border-radius: 10px; padding: 10px 14px; font-size: 13px; line-height: 1.45;
+      background: rgba(15, 20, 30, 0.8); border: 1px solid rgba(255, 255, 255, 0.14);
+      backdrop-filter: blur(6px); border-radius: 10px; padding: 10px 14px; font-size: 13px; line-height: 1.5;
     }
     .title { font-weight: 700; font-size: 15px; color: #ffd166; margin-bottom: 2px; }
     .goal { color: #72efdd; font-weight: 600; }
+    .weapon { color: #fbbf24; font-weight: 700; }
     #crosshair {
-      position: fixed; left: 50%; top: 50%; width: 10px; height: 10px; margin: -5px 0 0 -5px;
-      border: 2px solid rgba(255, 255, 255, 0.85); border-radius: 50%; pointer-events: none; z-index: 10;
+      position: fixed; left: 50%; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px;
+      border: 2px solid rgba(255, 255, 255, 0.88); border-radius: 50%; pointer-events: none; z-index: 10;
+    }
+    #crosshair::after {
+      content: ""; position: absolute; left: 50%; top: 50%; width: 2px; height: 2px;
+      margin: -1px 0 0 -1px; background: #72efdd;
     }
     #overlay {
-      position: fixed; inset: 0; display: grid; place-items: center; background: rgba(9, 12, 18, 0.72); z-index: 20;
+      position: fixed; inset: 0; display: grid; place-items: center; background: rgba(9, 12, 18, 0.75); z-index: 20;
     }
     #overlay.hidden { display: none; }
     .card {
-      max-width: 520px; background: #141b29; border: 1px solid rgba(255,255,255,0.16);
-      border-radius: 14px; padding: 24px; box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+      max-width: 540px; background: #141b29; border: 1px solid rgba(255,255,255,0.16);
+      border-radius: 14px; padding: 24px; box-shadow: 0 20px 60px rgba(0,0,0,0.55);
     }
     .card h1 { font-size: 22px; margin-bottom: 8px; color: #ffd166; }
     .card p { font-size: 14px; color: #cbd5e1; margin-bottom: 12px; line-height: 1.55; }
@@ -38,21 +43,23 @@
     button:hover { filter: brightness(1.08); }
     #status-msg {
       position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
-      background: rgba(15, 20, 30, 0.88); border: 1px solid rgba(114, 239, 221, 0.45);
+      background: rgba(15, 20, 30, 0.9); border: 1px solid rgba(114, 239, 221, 0.45);
       color: #72efdd; padding: 8px 16px; border-radius: 999px; font-size: 13px; z-index: 10; pointer-events: none;
+      white-space: nowrap;
     }
   </style>
 </head>
 <body>
   <div id="hud">
     <div class="panel">
-      <div class="title">KUCHYŇSKÁ SMYČKA · L1: Linka</div>
-      <div>Smyčka: <strong id="hud-loop">1</strong> · Čas: <strong id="hud-time">90.0s</strong></div>
+      <div class="title">KUCHYŇSKÁ SMYČKA · Etapa 2</div>
+      <div>Smyčka: <strong id="hud-loop">1</strong> · Čas: <strong id="hud-time">90.0s</strong> · HP: <strong id="hud-hp">100</strong></div>
+      <div>Zbraň: <span class="weapon" id="hud-weapon">[1] Špendlík</span> · Nepřátelé: <strong id="hud-enemies">4</strong></div>
       <div class="goal" id="hud-goal">Cíl: Dosáhni zeleného majáku (kotvy: 0/1)</div>
     </div>
     <div class="panel">
-      <div><strong>WASD</strong> pohyb · <strong>Mezerník</strong> skok</div>
-      <div><strong>Myš</strong> rozhled (nebo <strong>←/→</strong>) · <strong>R</strong> nová smyčka</div>
+      <div><strong>WASD</strong> pohyb · <strong>Mezerník</strong> skok · <strong>Myš / ←→</strong> rozhled</div>
+      <div><strong>1/2/3</strong> zbraně · <strong>LMB / F</strong> útok · <strong>R</strong> nová smyčka</div>
     </div>
   </div>
   <div id="crosshair"></div>
@@ -60,15 +67,28 @@
 
   <div id="overlay">
     <div class="card">
-      <h1>Kuchyňská smyčka</h1>
-      <p>Mikrovlnný rezonátor tě smrskl na 4 mm. Za 90 sekund se vrátí šéfkuchař a smete linku. Zelený maják na konci stolu je tvůj únik — vidíš ho hned od startu.</p>
-      <p>V této 1. etapě otestuješ 3D pohyb, skok, kolize s kuchyňskými bloky, tlakovou desku a záznam smyčky.</p>
+      <h1>Kuchyňská smyčka — Etapa 2</h1>
+      <p>Na lince hlídkují švábi a robotický vysavač. Přepínej zbraně klávesami <strong>1–3</strong> (špendlík, zápalky, ocet), braň se a dostaň se k zelenému majáku dřív, než vyprší 90s smyčka.</p>
       <button id="btn-start">Vstoupit do kuchyně</button>
     </div>
   </div>
 
   <script type="module">
     import * as THREE from 'https://unpkg.com/three@0.169.0/build/three.module.js';
+
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    function beep(freq = 440, duration = 0.07, type = 'triangle', gainVal = 0.08) {
+      if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.value = freq;
+      gain.gain.value = gainVal;
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + duration);
+    }
 
     class PhysicsWorld {
       constructor(boxes, playerRadius = 0.35, playerHeight = 1.35) {
@@ -91,56 +111,22 @@
         return null;
       }
       step(state, dt) {
-        const gravity = -22;
-        state.vy += gravity * dt;
-
+        state.vy += -22 * dt;
         const nx = state.x + state.vx * dt;
-        if (!this.collidesAt(nx, state.y, state.z)) state.x = nx;
-        else state.vx = 0;
-
+        if (!this.collidesAt(nx, state.y, state.z)) state.x = nx; else state.vx = 0;
         const nz = state.z + state.vz * dt;
-        if (!this.collidesAt(state.x, state.y, nz)) state.z = nz;
-        else state.vz = 0;
-
+        if (!this.collidesAt(state.x, state.y, nz)) state.z = nz; else state.vz = 0;
         const ny = state.y + state.vy * dt;
         const hitY = this.collidesAt(state.x, ny, state.z);
         if (!hitY) {
           state.y = ny;
           state.grounded = false;
         } else {
-          if (state.vy < 0) {
-            state.y = hitY.maxY;
-            state.grounded = true;
-          }
+          if (state.vy < 0) { state.y = hitY.maxY; state.grounded = true; }
           state.vy = 0;
         }
       }
     }
-
-    const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x101522);
-    scene.fog = new THREE.FogExp2(0x101522, 0.025);
-
-    const camera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.05, 160);
-    const renderer = new THREE.WebGLRenderer({ antialias: true });
-    renderer.setSize(innerWidth, innerHeight);
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-    document.body.appendChild(renderer.domElement);
-
-    scene.add(new THREE.HemisphereLight(0xdbeafe, 0x334155, 1.1));
-    const dirLight = new THREE.DirectionalLight(0xfff1d6, 1.6);
-    dirLight.position.set(12, 22, 10);
-    scene.add(dirLight);
-
-    const levelBoxes = [
-      { minX: -14, maxX: 14, minY: -1, maxY: 0, minZ: -20, maxZ: 10, color: 0x334155, solid: true },
-      { minX: -2.6, maxX: 2.6, minY: 0, maxY: 0.55, minZ: 1.5, maxZ: 5.5, color: 0xb45309, solid: true },
-      { minX: -2.4, maxX: 2.4, minY: 0, maxY: 1.1, minZ: -4.5, maxZ: -1.2, color: 0xfde047, solid: true },
-      { minX: -3.8, maxX: 3.8, minY: 0, maxY: 1.65, minZ: -13.5, maxZ: -9.2, color: 0x475569, solid: true },
-      { minX: -2.2, maxX: 2.2, minY: 0, maxY: 1.1, minZ: -8.8, maxZ: -6.2, color: 0x38bdf8, solid: true },
-      { minX: 4.5, maxX: 8.2, minY: 0, maxY: 0.65, minZ: -2.5, maxZ: 1.5, color: 0x64748b, solid: true },
-    ];
-
 
     function makeCanvasTexture(drawFn, size = 512, repeatX = 1, repeatY = 1) {
       const canvas = document.createElement('canvas');
@@ -164,10 +150,6 @@
         ctx.beginPath(); ctx.moveTo(i * step, 0); ctx.lineTo(i * step, n); ctx.stroke();
         ctx.beginPath(); ctx.moveTo(0, i * step); ctx.lineTo(n, i * step); ctx.stroke();
       }
-      for (let i = 0; i < 600; i++) {
-        ctx.fillStyle = i % 2 ? 'rgba(255,255,255,0.025)' : 'rgba(0,0,0,0.06)';
-        ctx.fillRect(Math.random() * n, Math.random() * n, 12, 2);
-      }
     }, 512, 7, 7);
 
     const woodTex = makeCanvasTexture((ctx, n) => {
@@ -177,22 +159,11 @@
         const wave = Math.sin(y * 0.04) * 14;
         ctx.strokeStyle = y % 12 === 0 ? 'rgba(56,28,8,0.35)' : 'rgba(235,178,112,0.16)';
         ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(0, y);
+        ctx.beginPath(); ctx.moveTo(0, y);
         ctx.bezierCurveTo(n * 0.33, y + wave, n * 0.66, y - wave, n, y);
         ctx.stroke();
       }
     }, 512, 2, 2);
-
-    const butterTex = makeCanvasTexture((ctx, n) => {
-      const g = ctx.createLinearGradient(0, 0, n, n);
-      g.addColorStop(0, '#fde047');
-      g.addColorStop(1, '#eab308');
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, n, n);
-      ctx.fillStyle = 'rgba(255,255,255,0.22)';
-      ctx.fillRect(0, 0, n, n * 0.18);
-    }, 256, 1, 1);
 
     const metalTex = makeCanvasTexture((ctx, n) => {
       ctx.fillStyle = '#64748b';
@@ -203,83 +174,74 @@
       }
     }, 256, 2, 1);
 
-    function buildProp(b, idx) {
-      const w = b.maxX - b.minX;
-      const h = b.maxY - b.minY;
-      const d = b.maxZ - b.minZ;
-      const cx = (b.minX + b.maxX) / 2;
-      const cz = (b.minZ + b.maxZ) / 2;
-      const grp = new THREE.Group();
-      grp.position.set(cx, b.minY, cz);
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x101522);
+    scene.fog = new THREE.FogExp2(0x101522, 0.024);
 
+    const camera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.05, 160);
+    scene.add(camera);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(innerWidth, innerHeight);
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    document.body.appendChild(renderer.domElement);
+
+    scene.add(new THREE.HemisphereLight(0xdbeafe, 0x334155, 1.15));
+    const dirLight = new THREE.DirectionalLight(0xfff1d6, 1.65);
+    dirLight.position.set(12, 22, 10);
+    scene.add(dirLight);
+
+    const levelBoxes = [
+      { minX: -14, maxX: 14, minY: -1, maxY: 0, minZ: -20, maxZ: 10, solid: true },
+      { minX: -2.6, maxX: 2.6, minY: 0, maxY: 0.55, minZ: 1.5, maxZ: 5.5, solid: true },
+      { minX: -2.4, maxX: 2.4, minY: 0, maxY: 1.1, minZ: -4.5, maxZ: -1.2, solid: true },
+      { minX: -3.8, maxX: 3.8, minY: 0, maxY: 1.65, minZ: -13.5, maxZ: -9.2, solid: true },
+      { minX: -2.2, maxX: 2.2, minY: 0, maxY: 1.1, minZ: -8.8, maxZ: -6.2, solid: true },
+      { minX: 4.5, maxX: 8.2, minY: 0, maxY: 0.65, minZ: -2.5, maxZ: 1.5, solid: true },
+    ];
+
+    function buildProp(b, idx) {
+      const w = b.maxX - b.minX, h = b.maxY - b.minY, d = b.maxZ - b.minZ;
+      const grp = new THREE.Group();
+      grp.position.set((b.minX + b.maxX) / 2, b.minY, (b.minZ + b.maxZ) / 2);
       if (idx === 0) {
-        const mesh = new THREE.Mesh(
-          new THREE.BoxGeometry(w, h, d),
-          new THREE.MeshStandardMaterial({ map: counterTex, roughness: 0.55, metalness: 0.15 })
-        );
-        mesh.position.y = h / 2;
-        grp.add(mesh);
+        const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ map: counterTex, roughness: 0.55, metalness: 0.15 }));
+        m.position.y = h / 2; grp.add(m);
       } else if (idx === 1) {
-        const board = new THREE.Mesh(
-          new THREE.BoxGeometry(w, h, d),
-          new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.72 })
-        );
-        board.position.y = h / 2;
-        const handle = new THREE.Mesh(
-          new THREE.BoxGeometry(w * 0.35, h * 0.85, 0.45),
-          new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.8 })
-        );
-        handle.position.set(0, h * 0.45, d / 2 + 0.2);
-        grp.add(board, handle);
+        const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.72 }));
+        m.position.y = h / 2; grp.add(m);
       } else if (idx === 2) {
-        const base = new THREE.Mesh(
-          new THREE.BoxGeometry(w * 1.04, 0.14, d * 1.06),
-          new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.35, metalness: 0.2 })
-        );
-        base.position.y = 0.07;
-        const butter = new THREE.Mesh(
-          new THREE.BoxGeometry(w * 0.9, h - 0.14, d * 0.86),
-          new THREE.MeshStandardMaterial({ map: butterTex, roughness: 0.35 })
-        );
-        butter.position.y = 0.14 + (h - 0.14) / 2;
-        grp.add(base, butter);
+        const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ color: 0xfde047, roughness: 0.35 }));
+        m.position.y = h / 2; grp.add(m);
       } else if (idx === 3) {
-        const body = new THREE.Mesh(
-          new THREE.BoxGeometry(w, h, d),
-          new THREE.MeshStandardMaterial({ map: metalTex, roughness: 0.38, metalness: 0.55 })
-        );
-        body.position.y = h / 2;
-        const rim = new THREE.Mesh(
-          new THREE.BoxGeometry(w + 0.18, 0.14, d + 0.18),
-          new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.7, roughness: 0.25 })
-        );
-        rim.position.y = h - 0.05;
-        grp.add(body, rim);
+        const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ map: metalTex, roughness: 0.4, metalness: 0.5 }));
+        m.position.y = h / 2; grp.add(m);
       } else if (idx === 4) {
-        const mug = new THREE.Mesh(
-          new THREE.CylinderGeometry(Math.min(w, d) * 0.46, Math.min(w, d) * 0.42, h, 24),
-          new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.25, metalness: 0.1 })
-        );
-        mug.position.y = h / 2;
-        const ear = new THREE.Mesh(
-          new THREE.TorusGeometry(h * 0.26, 0.09, 10, 20, Math.PI),
-          new THREE.MeshStandardMaterial({ color: 0x0369a1, roughness: 0.3 })
-        );
-        ear.rotation.z = -Math.PI / 2;
-        ear.position.set(Math.min(w, d) * 0.45, h * 0.52, 0);
-        grp.add(mug, ear);
+        const m = new THREE.Mesh(new THREE.CylinderGeometry(Math.min(w, d) * 0.45, Math.min(w, d) * 0.42, h, 20), new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.25 }));
+        m.position.y = h / 2; grp.add(m);
       } else {
-        const slab = new THREE.Mesh(
-          new THREE.BoxGeometry(w, h, d),
-          new THREE.MeshStandardMaterial({ map: metalTex, roughness: 0.5, metalness: 0.35 })
-        );
-        slab.position.y = h / 2;
-        grp.add(slab);
+        const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ map: metalTex, roughness: 0.5 }));
+        m.position.y = h / 2; grp.add(m);
       }
       return grp;
     }
-
     levelBoxes.forEach((b, idx) => scene.add(buildProp(b, idx)));
+
+    const platePos = { x: 6.3, z: -0.5 };
+    const plateMesh = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.05, 1.15, 0.2, 24),
+      new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0x431407 })
+    );
+    plateMesh.position.set(platePos.x, 0.75, platePos.z);
+    scene.add(plateMesh);
+
+    const beaconPos = { x: 0, y: 2.55, z: -11.2 };
+    const beaconMesh = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.8, 0),
+      new THREE.MeshStandardMaterial({ color: 0x10b981, emissive: 0x059669, emissiveIntensity: 0.9 })
+    );
+    beaconMesh.position.set(beaconPos.x, beaconPos.y, beaconPos.z);
+    scene.add(beaconMesh);
 
     const beaconRing = new THREE.Mesh(
       new THREE.RingGeometry(1.05, 1.35, 32),
@@ -289,99 +251,188 @@
     beaconRing.position.set(0, 1.68, -11.2);
     scene.add(beaconRing);
 
-    const platePos = { x: 6.3, z: -0.5 };
-    const plateMesh = new THREE.Mesh(
-      new THREE.CylinderGeometry(1.1, 1.2, 0.25, 24),
-      new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0x431407 })
-    );
-    plateMesh.position.set(platePos.x, 0.78, platePos.z);
-    scene.add(plateMesh);
+    // 3D pohledové zbraně (viewmodels)
+    const weaponRig = new THREE.Group();
+    weaponRig.position.set(0.32, -0.28, -0.58);
+    camera.add(weaponRig);
 
-    const beaconPos = { x: 0, y: 2.55, z: -11.2 };
-    const beaconMesh = new THREE.Mesh(
-      new THREE.OctahedronGeometry(0.85, 0),
-      new THREE.MeshStandardMaterial({ color: 0x10b981, emissive: 0x059669, emissiveIntensity: 0.9 })
-    );
-    beaconMesh.position.set(beaconPos.x, beaconPos.y, beaconPos.z);
-    scene.add(beaconMesh);
+    const pinGroup = new THREE.Group();
+    const pinShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.004, 0.55, 10), new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.85, roughness: 0.2 }));
+    pinShaft.rotation.x = -Math.PI / 2;
+    const pinHead = new THREE.Mesh(new THREE.SphereGeometry(0.055, 12, 12), new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.3 }));
+    pinHead.position.z = 0.28;
+    pinGroup.add(pinShaft, pinHead);
+    weaponRig.add(pinGroup);
 
-    const world = new PhysicsWorld(levelBoxes);
+    const matchGroup = new THREE.Group();
+    const matchStick = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.035, 0.45), new THREE.MeshStandardMaterial({ color: 0xd97706 }));
+    const matchFlame = new THREE.Mesh(new THREE.ConeGeometry(0.065, 0.18, 10), new THREE.MeshBasicMaterial({ color: 0xff9f1c }));
+    matchFlame.rotation.x = Math.PI / 2;
+    matchFlame.position.z = -0.28;
+    matchGroup.add(matchStick, matchFlame);
+    matchGroup.visible = false;
+    weaponRig.add(matchGroup);
 
-    const game = {
-      loop: 1,
-      loopDuration: 90,
-      timeLeft: 90,
-      anchorsActive: 0,
-      anchorsNeeded: 1,
-      player: { x: 0, y: 0.8, z: 4.0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, grounded: false },
-      trace: [],
-      reachedGoal: false,
+    const vinegarGroup = new THREE.Group();
+    const bottle = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.34, 14), new THREE.MeshStandardMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.85 }));
+    bottle.rotation.x = Math.PI / 2;
+    const nozzle = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.14), new THREE.MeshStandardMaterial({ color: 0x0f172a }));
+    nozzle.position.z = -0.2;
+    vinegarGroup.add(bottle, nozzle);
+    vinegarGroup.visible = false;
+    weaponRig.add(vinegarGroup);
+
+    const weaponMeta = {
+      1: { name: '[1] Špendlík', range: 2.8, dmg: 45, cooldown: 0.28, group: pinGroup, freq: 720 },
+      2: { name: '[2] Zápalky', range: 4.4, dmg: 65, cooldown: 0.55, group: matchGroup, freq: 210 },
+      3: { name: '[3] Ocet', range: 7.2, dmg: 30, cooldown: 0.22, group: vinegarGroup, freq: 520, slow: 2.6 },
     };
 
-    function resetLoop(incrementLoop = true) {
-      if (incrementLoop) game.loop += 1;
-      game.timeLeft = game.loopDuration;
-      game.player = { x: 0, y: 0.8, z: 4.0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, grounded: false };
-      game.trace = [];
-      game.reachedGoal = false;
-      setStatus(`Smyčka #${game.loop} spuštěna — míř k zelenému majáku.`);
+    // Nepřátelé: švábi a robotický vysavač
+    const enemies = [];
+    function spawnEnemies() {
+      for (const e of enemies) scene.remove(e.mesh);
+      enemies.length = 0;
+
+      const roachSpawns = [
+        { x: -4.5, z: 3.0 },
+        { x: 4.8, z: 4.2 },
+        { x: -7.5, z: -6.5 },
+      ];
+      roachSpawns.forEach((sp, i) => {
+        const g = new THREE.Group();
+        const body = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.16, 0.85), new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.5 }));
+        body.position.y = 0.12;
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 10), new THREE.MeshStandardMaterial({ color: 0x290f02 }));
+        head.position.set(0, 0.12, -0.45);
+        g.add(body, head);
+        g.position.set(sp.x, 0, sp.z);
+        scene.add(g);
+        enemies.push({ id: `roach-${i}`, kind: 'roach', hp: 75, speed: 2.9, slowTimer: 0, atkTimer: 0, mesh: g });
+      });
+
+      const vacGroup = new THREE.Group();
+      const disc = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.2, 0.36, 28), new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.65, roughness: 0.3 }));
+      disc.position.y = 0.18;
+      const led = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.06, 16), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+      led.position.set(0, 0.37, -0.45);
+      vacGroup.add(disc, led);
+      vacGroup.position.set(0, 0, -6.5);
+      scene.add(vacGroup);
+      enemies.push({ id: 'vacuum', kind: 'vacuum', hp: 210, speed: 1.85, slowTimer: 0, atkTimer: 0, angle: 0, mesh: vacGroup });
     }
+
+    const world = new PhysicsWorld(levelBoxes);
+    const game = {
+      loop: 1, loopDuration: 90, timeLeft: 90, hp: 100, weaponId: 1, attackCooldown: 0, recoil: 0,
+      anchorsActive: 0, anchorsNeeded: 1, reachedGoal: false,
+      player: { x: 0, y: 0.8, z: 4.0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, grounded: false },
+    };
 
     const keys = new Set();
     const overlay = document.getElementById('overlay');
     const statusEl = document.getElementById('status-msg');
     const setStatus = (t) => { statusEl.textContent = t; };
 
+    function setWeapon(id) {
+      if (!weaponMeta[id]) return;
+      game.weaponId = id;
+      for (const [k, meta] of Object.entries(weaponMeta)) meta.group.visible = Number(k) === id;
+      document.getElementById('hud-weapon').textContent = weaponMeta[id].name;
+    }
+
+    function resetLoop(incrementLoop = true, reason = '') {
+      if (incrementLoop) game.loop += 1;
+      game.timeLeft = game.loopDuration;
+      game.hp = 100;
+      game.reachedGoal = false;
+      game.player = { x: 0, y: 0.8, z: 4.0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, grounded: false };
+      spawnEnemies();
+      setStatus(reason || `Smyčka #${game.loop} spuštěna.`);
+    }
+
+    function triggerAttack() {
+      if (!overlay.classList.contains('hidden') || game.attackCooldown > 0) return;
+      const meta = weaponMeta[game.weaponId];
+      game.attackCooldown = meta.cooldown;
+      game.recoil = 1;
+      beep(meta.freq, 0.08, game.weaponId === 2 ? 'sawtooth' : 'triangle', 0.09);
+
+      const forward = new THREE.Vector3(0, 0, -1).applyEuler(new THREE.Euler(game.player.pitch, game.player.yaw, 0, 'YXZ')).normalize();
+      const origin = camera.position.clone();
+      let hits = 0;
+
+      for (let i = enemies.length - 1; i >= 0; i--) {
+        const e = enemies[i];
+        const toEnemy = e.mesh.position.clone().add(new THREE.Vector3(0, 0.25, 0)).sub(origin);
+        const dist = toEnemy.length();
+        if (dist > meta.range) continue;
+        const angle = forward.angleTo(toEnemy.normalize());
+        const maxAngle = game.weaponId === 1 ? 0.24 : game.weaponId === 2 ? 0.58 : 0.42;
+        if (angle <= maxAngle) {
+          e.hp -= meta.dmg;
+          if (meta.slow) e.slowTimer = meta.slow;
+          hits += 1;
+          if (e.hp <= 0) {
+            scene.remove(e.mesh);
+            enemies.splice(i, 1);
+          }
+        }
+      }
+      if (hits > 0) setStatus(`Zásah: ${hits}× (${meta.name})`);
+    }
+
     document.getElementById('btn-start').addEventListener('click', () => {
       overlay.classList.add('hidden');
       renderer.domElement.requestPointerLock?.();
     });
-
-    renderer.domElement.addEventListener('click', () => {
-      if (overlay.classList.contains('hidden')) renderer.domElement.requestPointerLock?.();
+    renderer.domElement.addEventListener('mousedown', (e) => {
+      if (!overlay.classList.contains('hidden')) return;
+      if (document.pointerLockElement !== renderer.domElement) renderer.domElement.requestPointerLock?.();
+      if (e.button === 0) triggerAttack();
     });
-
     addEventListener('keydown', (e) => {
       keys.add(e.code);
-      if (e.code === 'KeyR') resetLoop(true);
+      if (e.code === 'Digit1') setWeapon(1);
+      if (e.code === 'Digit2') setWeapon(2);
+      if (e.code === 'Digit3') setWeapon(3);
+      if (e.code === 'KeyF') triggerAttack();
+      if (e.code === 'KeyR') resetLoop(true, 'Ruční restart smyčky.');
     });
     addEventListener('keyup', (e) => keys.delete(e.code));
-
     addEventListener('mousemove', (e) => {
       if (document.pointerLockElement !== renderer.domElement) return;
       game.player.yaw -= e.movementX * 0.0022;
       game.player.pitch = Math.max(-1.35, Math.min(1.35, game.player.pitch - e.movementY * 0.0022));
     });
-
     addEventListener('resize', () => {
       camera.aspect = innerWidth / innerHeight;
       camera.updateProjectionMatrix();
       renderer.setSize(innerWidth, innerHeight);
     });
 
-    let last = performance.now();
-    const hudLoop = document.getElementById('hud-loop');
-    const hudTime = document.getElementById('hud-time');
-    const hudGoal = document.getElementById('hud-goal');
+    spawnEnemies();
+    setWeapon(1);
 
+    let last = performance.now();
     function frame(now) {
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
 
       if (overlay.classList.contains('hidden')) {
+        game.attackCooldown = Math.max(0, game.attackCooldown - dt);
+        game.recoil = Math.max(0, game.recoil - dt * 5.5);
+
         if (keys.has('ArrowLeft')) game.player.yaw += 1.8 * dt;
         if (keys.has('ArrowRight')) game.player.yaw -= 1.8 * dt;
 
         const forward = (keys.has('KeyW') ? 1 : 0) - (keys.has('KeyS') ? 1 : 0);
         const strafe = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0);
         const speed = 6.2;
-
-        const sinY = Math.sin(game.player.yaw);
-        const cosY = Math.cos(game.player.yaw);
+        const sinY = Math.sin(game.player.yaw), cosY = Math.cos(game.player.yaw);
         const dirX = -sinY * forward + cosY * strafe;
         const dirZ = -cosY * forward - sinY * strafe;
         const len = Math.hypot(dirX, dirZ) || 1;
-
         game.player.vx = (dirX / len) * speed * (forward || strafe ? 1 : 0);
         game.player.vz = (dirZ / len) * speed * (forward || strafe ? 1 : 0);
 
@@ -389,50 +440,75 @@
           game.player.vy = 10.2;
           game.player.grounded = false;
         }
-
         world.step(game.player, dt);
 
-        if (game.player.y < -12) resetLoop(true);
-
+        if (game.player.y < -12) resetLoop(true, 'Pád mimo linku — nová smyčka.');
         game.timeLeft -= dt;
-        if (game.timeLeft <= 0) {
-          setStatus('Šéfkuchař smetl linku! Spouštím další smyčku...');
-          resetLoop(true);
-        }
+        if (game.timeLeft <= 0) resetLoop(true, 'Čas vypršel — šéfkuchař smetl linku.');
 
-        game.trace.push({
-          t: +(game.loopDuration - game.timeLeft).toFixed(2),
-          x: +game.player.x.toFixed(2),
-          y: +game.player.y.toFixed(2),
-          z: +game.player.z.toFixed(2),
-        });
+        for (const e of enemies) {
+          e.slowTimer = Math.max(0, e.slowTimer - dt);
+          e.atkTimer = Math.max(0, e.atkTimer - dt);
+          const mult = e.slowTimer > 0 ? 0.45 : 1.0;
+
+          if (e.kind === 'vacuum') {
+            e.angle += dt * 0.7 * mult;
+            e.mesh.position.x = Math.cos(e.angle) * 5.2;
+            e.mesh.position.z = -5.5 + Math.sin(e.angle) * 2.8;
+            e.mesh.rotation.y = -e.angle;
+          } else {
+            const dx = game.player.x - e.mesh.position.x;
+            const dz = game.player.z - e.mesh.position.z;
+            const dist = Math.hypot(dx, dz);
+            if (dist < 13 && dist > 0.35) {
+              e.mesh.position.x += (dx / dist) * e.speed * mult * dt;
+              e.mesh.position.z += (dz / dist) * e.speed * mult * dt;
+              e.mesh.rotation.y = Math.atan2(-dx, -dz);
+            }
+          }
+
+          const hitDist = Math.hypot(game.player.x - e.mesh.position.x, game.player.z - e.mesh.position.z);
+          const reach = e.kind === 'vacuum' ? 1.55 : 0.95;
+          if (hitDist < reach && Math.abs(game.player.y) < 1.1 && e.atkTimer <= 0) {
+            const dmg = e.kind === 'vacuum' ? 28 : 12;
+            game.hp = Math.max(0, game.hp - dmg);
+            e.atkTimer = 0.9;
+            beep(130, 0.14, 'sawtooth', 0.1);
+            setStatus(`Zásah od nepřítele (-${dmg} HP)`);
+            if (game.hp <= 0) {
+              resetLoop(true, 'HP na nule — smyčka resetována.');
+              break;
+            }
+          }
+        }
 
         const distPlate = Math.hypot(game.player.x - platePos.x, game.player.z - platePos.z);
         game.anchorsActive = distPlate < 1.6 ? 1 : 0;
         plateMesh.material.emissiveIntensity = game.anchorsActive ? 1.5 : 0.25;
 
-        const distGoal = Math.hypot(
-          game.player.x - beaconPos.x,
-          (game.player.y + 0.9) - beaconPos.y,
-          game.player.z - beaconPos.z
-        );
+        const distGoal = Math.hypot(game.player.x - beaconPos.x, (game.player.y + 0.9) - beaconPos.y, game.player.z - beaconPos.z);
         if (distGoal < 2.2 && !game.reachedGoal) {
           game.reachedGoal = true;
-          setStatus('Maják dosažen! V Etapě 2 přidáme zbraně, nepřátele a aktivaci smyčky.');
+          setStatus('Maják dosažen! Etapa 2 zvládnuta.');
         }
       }
 
+      weaponRig.position.z = -0.58 + game.recoil * 0.16;
+      weaponRig.rotation.x = game.recoil * 0.25;
       beaconMesh.rotation.y += dt * 1.6;
       beaconRing.rotation.z += dt * 0.8;
+
       camera.position.set(game.player.x, game.player.y + 1.15, game.player.z);
       camera.rotation.order = 'YXZ';
       camera.rotation.y = game.player.yaw;
       camera.rotation.x = game.player.pitch;
 
-      hudLoop.textContent = game.loop;
-      hudTime.textContent = `${Math.max(0, game.timeLeft).toFixed(1)}s`;
-      hudGoal.textContent = game.reachedGoal
-        ? 'Cíl splněn! (Etapa 1 hotová)'
+      document.getElementById('hud-loop').textContent = game.loop;
+      document.getElementById('hud-time').textContent = `${Math.max(0, game.timeLeft).toFixed(1)}s`;
+      document.getElementById('hud-hp').textContent = game.hp;
+      document.getElementById('hud-enemies').textContent = enemies.length;
+      document.getElementById('hud-goal').textContent = game.reachedGoal
+        ? 'Cíl splněn! (Etapa 2 hotová)'
         : `Cíl: Dosáhni zeleného majáku (kotvy: ${game.anchorsActive}/${game.anchorsNeeded})`;
 
       renderer.render(scene, camera);
