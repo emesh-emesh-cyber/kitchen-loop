@@ -134,11 +134,11 @@
 
     const levelBoxes = [
       { minX: -14, maxX: 14, minY: -1, maxY: 0, minZ: -20, maxZ: 10, color: 0x334155, solid: true },
-      { minX: -2.2, maxX: 2.2, minY: 0, maxY: 0.7, minZ: 1.5, maxZ: 5.5, color: 0xb45309, solid: true },
-      { minX: -1.8, maxX: 1.8, minY: 0, maxY: 1.5, minZ: -4.2, maxZ: -1.2, color: 0xfde047, solid: true },
-      { minX: -3.2, maxX: 3.2, minY: 0, maxY: 2.4, minZ: -13.5, maxZ: -9.5, color: 0x475569, solid: true },
-      { minX: -8.5, maxX: -5.5, minY: 0, maxY: 1.8, minZ: -3, maxZ: 1, color: 0x64748b, solid: true },
-      { minX: 5.5, maxX: 8.5, minY: 0, maxY: 1.8, minZ: -3, maxZ: 1, color: 0x64748b, solid: true },
+      { minX: -2.6, maxX: 2.6, minY: 0, maxY: 0.55, minZ: 1.5, maxZ: 5.5, color: 0xb45309, solid: true },
+      { minX: -2.4, maxX: 2.4, minY: 0, maxY: 1.1, minZ: -4.5, maxZ: -1.2, color: 0xfde047, solid: true },
+      { minX: -3.8, maxX: 3.8, minY: 0, maxY: 1.65, minZ: -13.5, maxZ: -9.2, color: 0x475569, solid: true },
+      { minX: -2.2, maxX: 2.2, minY: 0, maxY: 1.1, minZ: -8.8, maxZ: -6.2, color: 0x38bdf8, solid: true },
+      { minX: 4.5, maxX: 8.2, minY: 0, maxY: 0.65, minZ: -2.5, maxZ: 1.5, color: 0x64748b, solid: true },
     ];
 
     for (const b of levelBoxes) {
@@ -149,15 +149,15 @@
       scene.add(mesh);
     }
 
-    const platePos = { x: 6.8, z: -1.0 };
+    const platePos = { x: 6.3, z: -0.5 };
     const plateMesh = new THREE.Mesh(
       new THREE.CylinderGeometry(1.1, 1.2, 0.25, 24),
       new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0x431407 })
     );
-    plateMesh.position.set(platePos.x, 1.9, platePos.z);
+    plateMesh.position.set(platePos.x, 0.78, platePos.z);
     scene.add(plateMesh);
 
-    const beaconPos = { x: 0, y: 3.3, z: -11.5 };
+    const beaconPos = { x: 0, y: 2.55, z: -11.2 };
     const beaconMesh = new THREE.Mesh(
       new THREE.OctahedronGeometry(0.85, 0),
       new THREE.MeshStandardMaterial({ color: 0x10b981, emissive: 0x059669, emissiveIntensity: 0.9 })
@@ -246,7 +246,7 @@
         game.player.vz = (dirZ / len) * speed * (forward || strafe ? 1 : 0);
 
         if (keys.has('Space') && game.player.grounded) {
-          game.player.vy = 8.4;
+          game.player.vy = 10.2;
           game.player.grounded = false;
         }
 
