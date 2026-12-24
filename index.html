@@ -282,6 +282,40 @@
     vinegarGroup.visible = false;
     weaponRig.add(vinegarGroup);
 
+
+    // Efekty zbraní: proud octa a jiskry zápalek
+    const vinegarStream = new THREE.Mesh(
+      new THREE.ConeGeometry(0.28, 5.6, 14, 1, true),
+      new THREE.MeshBasicMaterial({
+        color: 0x7dd3fc,
+        transparent: true,
+        opacity: 0.42,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      })
+    );
+    vinegarStream.rotation.x = -Math.PI / 2;
+    vinegarStream.position.set(0, 0.02, -2.95);
+    vinegarStream.visible = false;
+    vinegarGroup.add(vinegarStream);
+
+    const sparks = [];
+    const sparkGeo = new THREE.BoxGeometry(0.06, 0.06, 0.06);
+    function spawnSparks(origin, colorHex, count = 12, speedScale = 1) {
+      for (let i = 0; i < count; i++) {
+        const mat = new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 1 });
+        const mesh = new THREE.Mesh(sparkGeo, mat);
+        mesh.position.copy(origin);
+        scene.add(mesh);
+        const vel = new THREE.Vector3(
+          (Math.random() - 0.5) * 6.5 * speedScale,
+          (Math.random() * 4.2 + 1.2) * speedScale,
+          (Math.random() - 0.5) * 6.5 * speedScale
+        );
+        sparks.push({ mesh, mat, vel, life: 0.24 + Math.random() * 0.2, maxLife: 0.44 });
+      }
+    }
+
     const weaponMeta = {
       1: { name: '[1] Špendlík', range: 2.8, dmg: 45, cooldown: 0.28, group: pinGroup, freq: 720 },
       2: { name: '[2] Zápalky', range: 4.4, dmg: 65, cooldown: 0.55, group: matchGroup, freq: 210 },
@@ -290,6 +324,25 @@
 
     // Nepřátelé: švábi a robotický vysavač
     const enemies = [];
+    function flashEnemy(e, duration = 0.14) {
+      e.hitFlash = duration;
+      for (const m of e.flashMats) {
+        m.emissive.setHex(0xffffff);
+        m.emissiveIntensity = 1.4;
+      }
+    }
+
+    function updateEnemyFlash(e, dt) {
+      if (e.hitFlash <= 0) return;
+      e.hitFlash = Math.max(0, e.hitFlash - dt);
+      if (e.hitFlash === 0) {
+        for (const m of e.flashMats) {
+          m.emissive.setHex(0x000000);
+          m.emissiveIntensity = 0;
+        }
+      }
+    }
+
     function spawnEnemies() {
       for (const e of enemies) scene.remove(e.mesh);
       enemies.length = 0;
@@ -301,30 +354,39 @@
       ];
       roachSpawns.forEach((sp, i) => {
         const g = new THREE.Group();
-        const body = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.16, 0.85), new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.5 }));
+        const bodyMat = new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.5 });
+        const headMat = new THREE.MeshStandardMaterial({ color: 0x290f02 });
+        const body = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.16, 0.85), bodyMat);
         body.position.y = 0.12;
-        const head = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 10), new THREE.MeshStandardMaterial({ color: 0x290f02 }));
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 10), headMat);
         head.position.set(0, 0.12, -0.45);
         g.add(body, head);
         g.position.set(sp.x, 0, sp.z);
         scene.add(g);
-        enemies.push({ id: `roach-${i}`, kind: 'roach', hp: 75, speed: 2.9, slowTimer: 0, atkTimer: 0, mesh: g });
+        enemies.push({
+          id: `roach-${i}`, kind: 'roach', hp: 75, speed: 2.9, slowTimer: 0, atkTimer: 0,
+          hitFlash: 0, flashMats: [bodyMat, headMat], mesh: g,
+        });
       });
 
       const vacGroup = new THREE.Group();
-      const disc = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.2, 0.36, 28), new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.65, roughness: 0.3 }));
+      const discMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.65, roughness: 0.3 });
+      const disc = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.2, 0.36, 28), discMat);
       disc.position.y = 0.18;
       const led = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.06, 16), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
       led.position.set(0, 0.37, -0.45);
       vacGroup.add(disc, led);
       vacGroup.position.set(0, 0, -6.5);
       scene.add(vacGroup);
-      enemies.push({ id: 'vacuum', kind: 'vacuum', hp: 210, speed: 1.85, slowTimer: 0, atkTimer: 0, angle: 0, mesh: vacGroup });
+      enemies.push({
+        id: 'vacuum', kind: 'vacuum', hp: 210, speed: 1.85, slowTimer: 0, atkTimer: 0,
+        angle: 0, hitFlash: 0, flashMats: [discMat], mesh: vacGroup,
+      });
     }
 
     const world = new PhysicsWorld(levelBoxes);
     const game = {
-      loop: 1, loopDuration: 90, timeLeft: 90, hp: 100, weaponId: 1, attackCooldown: 0, recoil: 0,
+      loop: 1, loopDuration: 90, timeLeft: 90, hp: 100, weaponId: 1, attackCooldown: 0, recoil: 0, vinegarTimer: 0,
       anchorsActive: 0, anchorsNeeded: 1, reachedGoal: false,
       player: { x: 0, y: 0.8, z: 4.0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, grounded: false },
     };
@@ -360,11 +422,23 @@
 
       const forward = new THREE.Vector3(0, 0, -1).applyEuler(new THREE.Euler(game.player.pitch, game.player.yaw, 0, 'YXZ')).normalize();
       const origin = camera.position.clone();
+      const muzzlePos = new THREE.Vector3();
+      weaponMeta[game.weaponId].group.getWorldPosition(muzzlePos);
+
+      if (game.weaponId === 2) {
+        spawnSparks(muzzlePos.clone().addScaledVector(forward, 0.35), 0xffb703, 18, 1.15);
+      } else if (game.weaponId === 3) {
+        vinegarStream.visible = true;
+        game.vinegarTimer = 0.22;
+        spawnSparks(muzzlePos.clone().addScaledVector(forward, 0.45), 0x7dd3fc, 10, 0.85);
+      }
+
       let hits = 0;
 
       for (let i = enemies.length - 1; i >= 0; i--) {
         const e = enemies[i];
-        const toEnemy = e.mesh.position.clone().add(new THREE.Vector3(0, 0.25, 0)).sub(origin);
+        const hitCenter = e.mesh.position.clone().add(new THREE.Vector3(0, 0.25, 0));
+        const toEnemy = hitCenter.clone().sub(origin);
         const dist = toEnemy.length();
         if (dist > meta.range) continue;
         const angle = forward.angleTo(toEnemy.normalize());
@@ -372,8 +446,11 @@
         if (angle <= maxAngle) {
           e.hp -= meta.dmg;
           if (meta.slow) e.slowTimer = meta.slow;
+          flashEnemy(e, 0.14);
+          spawnSparks(hitCenter, game.weaponId === 2 ? 0xff7b00 : game.weaponId === 3 ? 0x38bdf8 : 0xfde047, 8, 0.8);
           hits += 1;
           if (e.hp <= 0) {
+            spawnSparks(hitCenter, 0xef4444, 16, 1.1);
             scene.remove(e.mesh);
             enemies.splice(i, 1);
           }
@@ -491,6 +568,26 @@
           game.reachedGoal = true;
           setStatus('Maják dosažen! Etapa 2 zvládnuta.');
         }
+      }
+
+      game.vinegarTimer = Math.max(0, game.vinegarTimer - dt);
+      if (game.vinegarTimer <= 0) vinegarStream.visible = false;
+      else vinegarStream.material.opacity = 0.25 + (game.vinegarTimer / 0.22) * 0.35;
+
+      for (const e of enemies) updateEnemyFlash(e, dt);
+
+      for (let i = sparks.length - 1; i >= 0; i--) {
+        const sp = sparks[i];
+        sp.life -= dt;
+        if (sp.life <= 0) {
+          scene.remove(sp.mesh);
+          sp.mat.dispose();
+          sparks.splice(i, 1);
+          continue;
+        }
+        sp.vel.y -= 14 * dt;
+        sp.mesh.position.addScaledVector(sp.vel, dt);
+        sp.mat.opacity = Math.max(0, sp.life / sp.maxLife);
       }
 
       weaponRig.position.z = -0.58 + game.recoil * 0.16;
