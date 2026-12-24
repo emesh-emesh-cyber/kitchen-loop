@@ -345,20 +345,56 @@ try {
       /*PBR_WIRED*/
       setTimeout(() => {
         void (async () => {
+          const mapRegistry = new Map();
           const pairs = [
             [typeof counterMaps !== "undefined" ? counterMaps : null, "counter", 2, 2],
             [typeof tileMaps !== "undefined" ? tileMaps : null, "tiles", 4, 3],
             [typeof woodMaps !== "undefined" ? woodMaps : null, "wood", 2, 2],
             [typeof metalMaps !== "undefined" ? metalMaps : null, "metal", 2, 2],
           ];
+          const mats = [];
+          if (typeof scene !== "undefined" && scene && scene.traverse) {
+            scene.traverse((obj) => {
+              if (!obj || !obj.material) return;
+              const list = Array.isArray(obj.material) ? obj.material : [obj.material];
+              for (const mat of list) {
+                if (mat && !mats.includes(mat)) mats.push(mat);
+              }
+            });
+          }
           for (const [targetObj, folder, rx, ry] of pairs) {
             if (!targetObj) continue;
+            const oldMap = targetObj.map || null;
+            const oldBump = targetObj.bumpMap || null;
+            const oldRough = targetObj.roughnessMap || null;
             const pbr = await loadPbrSet(folder, rx, ry);
             if (!pbr) continue;
             if (pbr.map) { targetObj.map = pbr.map; targetObj.map.needsUpdate = true; }
-            if (pbr.normalMap) { targetObj.bumpMap = pbr.normalMap; targetObj.bumpMap.needsUpdate = true; }
             if (pbr.roughnessMap) { targetObj.roughnessMap = pbr.roughnessMap; targetObj.roughnessMap.needsUpdate = true; }
+            if (pbr.normalMap) { targetObj.normalMap = pbr.normalMap; targetObj.normalMap.needsUpdate = true; }
+            for (const mat of mats) {
+              let touched = false;
+              if (pbr.map && (mat.map === oldMap || mat.userData?.pbrSlot === folder)) {
+                mat.map = pbr.map;
+                touched = true;
+              }
+              if (pbr.roughnessMap && (mat.roughnessMap === oldRough || mat.userData?.pbrSlot === folder)) {
+                mat.roughnessMap = pbr.roughnessMap;
+                if (typeof mat.roughness === "number") mat.roughness = 1.0;
+                touched = true;
+              }
+              if (pbr.normalMap && (mat.bumpMap === oldBump || mat.normalMap || mat.userData?.pbrSlot === folder)) {
+                mat.normalMap = pbr.normalMap;
+                mat.bumpMap = null;
+                touched = true;
+              }
+              if (touched) {
+                mat.needsUpdate = true;
+                mapRegistry.set(mat.uuid, folder);
+              }
+            }
           }
+          console.info("PBR_WIRED updated materials:", mapRegistry.size);
         })();
       }, 0);
 
